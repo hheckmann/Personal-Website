@@ -6,11 +6,14 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import balletImage from "../Ballet.jpg";
 import boatingImage from "../Boating.jpg";
 import breadImage from "../Bread.jpg";
+import cdImage from "../CD.png";
+import curtainsImage from "../Curtains.jpg";
 import fishingImage from "../Fishing.jpg";
 import kittyImage from "../Kitty.jpg";
 import photogImage from "../Photog.jpg";
@@ -197,7 +200,10 @@ const contactItems = [
   },
 ] as const;
 
-const recoilTag = (event: ReactPointerEvent<HTMLLIElement>) => {
+const recoilTag = (
+  event: ReactPointerEvent<HTMLLIElement>,
+  recoilDistance = 5,
+) => {
   if (event.pointerType === "touch") {
     return;
   }
@@ -214,21 +220,66 @@ const recoilTag = (event: ReactPointerEvent<HTMLLIElement>) => {
 
   event.currentTarget.style.setProperty(
     "--tag-recoil-x",
-    `${(x / distance) * 5}px`,
+    `${(x / distance) * recoilDistance}px`,
   );
   event.currentTarget.style.setProperty(
     "--tag-recoil-y",
-    `${(y / distance) * 5}px`,
+    `${(y / distance) * recoilDistance}px`,
+  );
+  event.currentTarget.style.setProperty(
+    "--tag-recoil-back-x",
+    `${(x / distance) * -1}px`,
+  );
+  event.currentTarget.style.setProperty(
+    "--tag-recoil-back-y",
+    `${(y / distance) * -1}px`,
+  );
+  event.currentTarget.style.setProperty(
+    "--tag-recoil-settle-x",
+    `${(x / distance) * 0.5}px`,
+  );
+  event.currentTarget.style.setProperty(
+    "--tag-recoil-settle-y",
+    `${(y / distance) * 0.5}px`,
   );
   event.currentTarget.classList.remove("tag-recoiling");
   void event.currentTarget.offsetWidth;
   event.currentTarget.classList.add("tag-recoiling");
 };
 
+const tiltCd = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  if (event.pointerType === "touch") {
+    return;
+  }
+
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const horizontal = (event.clientX - bounds.left) / bounds.width - 0.5;
+  const vertical = (event.clientY - bounds.top) / bounds.height - 0.5;
+  const tiltLimit = 12;
+
+  event.currentTarget.style.setProperty(
+    "--cd-tilt-x",
+    `${-vertical * tiltLimit}deg`,
+  );
+  event.currentTarget.style.setProperty(
+    "--cd-tilt-y",
+    `${horizontal * tiltLimit}deg`,
+  );
+};
+
+const resetCdTilt = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  event.currentTarget.style.removeProperty("--cd-tilt-x");
+  event.currentTarget.style.removeProperty("--cd-tilt-y");
+};
+
 const resetTagRecoil = (element: HTMLLIElement) => {
   element.classList.remove("tag-recoiling");
   element.style.removeProperty("--tag-recoil-x");
   element.style.removeProperty("--tag-recoil-y");
+  element.style.removeProperty("--tag-recoil-back-x");
+  element.style.removeProperty("--tag-recoil-back-y");
+  element.style.removeProperty("--tag-recoil-settle-x");
+  element.style.removeProperty("--tag-recoil-settle-y");
 };
 
 type NameIntroStyle = CSSProperties & {
@@ -253,6 +304,30 @@ type HeroLayoutStyle = CSSProperties & {
   [property: `--hero-align-${number}`]: string;
 };
 
+type FilmDiscFlight = {
+  discIndex: number;
+  offsetX: string;
+  offsetY: string;
+  scale: string;
+  left: string;
+  top: string;
+};
+
+type PendingFilmDiscFlight = {
+  discIndex: number;
+  sourceX: number;
+  sourceY: number;
+  sourceWidth: number;
+};
+
+type FilmDiscFlightStyle = CSSProperties & {
+  "--cd-flight-x": string;
+  "--cd-flight-y": string;
+  "--cd-flight-scale": string;
+  left: string;
+  top: string;
+};
+
 export default function Home() {
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
   const [carouselPosition, setCarouselPosition] = useState(1);
@@ -270,12 +345,23 @@ export default function Home() {
   const [resumeZoom, setResumeZoom] = useState(1);
   const [hoveredInterestImage, setHoveredInterestImage] =
     useState<InterestPreview | null>(null);
+  const [isFilmSceneOpen, setIsFilmSceneOpen] = useState(false);
+  const [isFilmPlayerVisible, setIsFilmPlayerVisible] = useState(false);
+  const [insertedFilmDisc, setInsertedFilmDisc] = useState<number | null>(null);
+  const [pendingFilmDiscFlight, setPendingFilmDiscFlight] =
+    useState<PendingFilmDiscFlight | null>(null);
+  const [filmDiscFlight, setFilmDiscFlight] = useState<FilmDiscFlight | null>(
+    null,
+  );
   const [copiedContactItem, setCopiedContactItem] = useState<string | null>(
     null,
   );
   const [contactCopyError, setContactCopyError] = useState<string | null>(null);
   const resumeDialogRef = useRef<HTMLDialogElement>(null);
   const projectDialogRef = useRef<HTMLDialogElement>(null);
+  const filmSceneDialogRef = useRef<HTMLDialogElement>(null);
+  const filmDvdSlotRef = useRef<HTMLDivElement>(null);
+  const filmSceneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nameTitleRef = useRef<HTMLHeadingElement>(null);
   const dragStartRef = useRef<{
     pointerId: number;
@@ -284,6 +370,86 @@ export default function Home() {
   } | null>(null);
   const suppressClickRef = useRef(false);
   const carouselTransitionRef = useRef(false);
+
+  const clearFilmSceneTimer = () => {
+    if (filmSceneTimerRef.current !== null) {
+      clearTimeout(filmSceneTimerRef.current);
+      filmSceneTimerRef.current = null;
+    }
+  };
+
+  const selectFilmDisc = (
+    event: ReactMouseEvent<HTMLButtonElement>,
+    discIndex: number,
+  ) => {
+    const discBounds = event.currentTarget.getBoundingClientRect();
+    setPendingFilmDiscFlight({
+      discIndex,
+      sourceX: discBounds.left + discBounds.width / 2,
+      sourceY: discBounds.top + discBounds.height / 2,
+      sourceWidth: discBounds.width,
+    });
+    setIsFilmPlayerVisible(true);
+  };
+
+  const finishFilmDiscFlight = (discIndex: number) => {
+    setInsertedFilmDisc(discIndex);
+    setFilmDiscFlight(null);
+    setPendingFilmDiscFlight(null);
+  };
+
+  const ejectFilmDisc = () => {
+    setInsertedFilmDisc(null);
+    setFilmDiscFlight(null);
+    setPendingFilmDiscFlight(null);
+    setIsFilmPlayerVisible(false);
+  };
+
+  useEffect(() => clearFilmSceneTimer, []);
+
+  useEffect(() => {
+    const dialog = filmSceneDialogRef.current;
+    if (!dialog) {
+      return;
+    }
+
+    if (isFilmSceneOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isFilmSceneOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isFilmSceneOpen]);
+
+  useEffect(() => {
+    if (!isFilmPlayerVisible || pendingFilmDiscFlight === null) {
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      const slot = filmDvdSlotRef.current;
+      if (!slot) {
+        console.error("Unable to insert CD: DVD slot is unavailable.");
+        setPendingFilmDiscFlight(null);
+        setIsFilmPlayerVisible(false);
+        return;
+      }
+
+      const slotBounds = slot.getBoundingClientRect();
+      const slotCenterX = slotBounds.left + slotBounds.width / 2;
+      const slotCenterY = slotBounds.top + slotBounds.height / 2;
+
+      setFilmDiscFlight({
+        discIndex: pendingFilmDiscFlight.discIndex,
+        offsetX: `${pendingFilmDiscFlight.sourceX - slotCenterX}px`,
+        offsetY: `${pendingFilmDiscFlight.sourceY - slotCenterY}px`,
+        scale: `${pendingFilmDiscFlight.sourceWidth / 48}`,
+        left: `${slotCenterX}px`,
+        top: `${slotCenterY}px`,
+      });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isFilmPlayerVisible, pendingFilmDiscFlight]);
 
   const copyContactItem = async (label: string, value: string) => {
     setContactCopyError(null);
@@ -717,14 +883,36 @@ export default function Home() {
           style={heroLayoutStyle}
         >
           <div className="hero-content">
-            <p className="tagline">Hello, I&apos;m</p>
-            <h1
-              ref={nameTitleRef}
-              className={`hero-title${nameIntro ? " hero-title-hidden" : ""}`}
-            >
-              Hailey
-            </h1>
-            <h2 className="hero-subtitle">Systems &amp; Software Engineer</h2>
+            <div className="hero-image hero-image-stack hero-mobile-image">
+              <Image
+                src="/hailey-image.jpg"
+                alt={hoveredInterestImage ? "" : "Hailey at the beach"}
+                aria-hidden={Boolean(hoveredInterestImage)}
+                width={2160}
+                height={3240}
+                className={`hero-image-layer${hoveredInterestImage ? "" : " active"}`}
+              />
+              <Image
+                src={hoveredInterestImage?.src ?? "/hailey-travel.jpg"}
+                alt={hoveredInterestImage?.alt ?? ""}
+                aria-hidden={!hoveredInterestImage}
+                width={2160}
+                height={2880}
+                className={`hero-image-layer${hoveredInterestImage ? " active" : ""}`}
+              />
+            </div>
+            <div className="hero-intro">
+              <div className="hero-name">
+                <p className="tagline">Hello, I&apos;m</p>
+                <h1
+                  ref={nameTitleRef}
+                  className={`hero-title${nameIntro ? " hero-title-hidden" : ""}`}
+                >
+                  Hailey
+                </h1>
+              </div>
+              <h2 className="hero-subtitle">Software Engineer</h2>
+            </div>
             <p className="hero-desc">
               Building high-performance software, low-level firmware, AI
               workflows and FPGA design. Focused on clean architecture and
@@ -750,15 +938,27 @@ export default function Home() {
                 ].map((interest) => (
                   <li
                     key={interest}
+                    className="interest-tag"
                     onPointerEnter={(event) => {
-                      recoilTag(event);
+                      recoilTag(event, 6);
+                      clearFilmSceneTimer();
+                      if (interest === "Film" && event.pointerType !== "touch") {
+                        filmSceneTimerRef.current = setTimeout(() => {
+                          filmSceneTimerRef.current = null;
+                          setHoveredInterestImage(null);
+                          setIsFilmSceneOpen(true);
+                        }, 5000);
+                      }
                       setHoveredInterestImage(
                         event.pointerType === "touch"
                           ? null
                           : interestPreviews[interest] ?? null,
                       );
                     }}
-                    onPointerLeave={() => setHoveredInterestImage(null)}
+                    onPointerLeave={() => {
+                      clearFilmSceneTimer();
+                      setHoveredInterestImage(null);
+                    }}
                     onAnimationEnd={(event) =>
                       resetTagRecoil(event.currentTarget)
                     }
@@ -1290,6 +1490,141 @@ export default function Home() {
           />
         </button>
       </div>
+      <dialog
+        ref={filmSceneDialogRef}
+        className="film-scene-dialog"
+        aria-label="Film scene"
+        onClose={() => {
+          setIsFilmSceneOpen(false);
+          ejectFilmDisc();
+        }}
+      >
+        {isFilmSceneOpen && (
+          <div className="film-scene">
+            <Image
+              src={curtainsImage}
+              alt="Red theater curtains"
+              fill
+              sizes="100vw"
+              className="film-scene-image"
+            />
+            {isFilmPlayerVisible ? (
+              <div className="film-scene-stack">
+                <section className="film-crt" aria-label="Vintage television">
+                  <div className="film-crt-screen">
+                    <Image
+                      src={curtainsImage}
+                      alt=""
+                      fill
+                      sizes="60vw"
+                      className="film-crt-screen-image"
+                    />
+                    <div className="film-crt-scanlines" aria-hidden="true" />
+                    <div className="film-crt-screen-copy">
+                      <span>HAILEY&apos;S FILM CLUB</span>
+                      <strong>NOW SHOWING</strong>
+                    </div>
+                  </div>
+                  <div className="film-crt-controls" aria-hidden="true">
+                    <div className="film-crt-speaker">
+                      {Array.from({ length: 18 }, (_, index) => (
+                        <span key={index} />
+                      ))}
+                    </div>
+                    <div className="film-crt-control">
+                      <span className="film-crt-power" />
+                      <span className="film-crt-knob" />
+                      <span className="film-crt-knob" />
+                    </div>
+                  </div>
+                  <span className="film-crt-brand">HAILEY VISION</span>
+                </section>
+                <section className="film-cd-player" aria-label="DVD player">
+                  <div className="film-player-brand">HAILEY AUDIO</div>
+                  <div className="film-player-dvd-slot-wrap">
+                    <div
+                      className={`film-player-dvd-slot${insertedFilmDisc !== null ? " has-disc" : ""}`}
+                      ref={filmDvdSlotRef}
+                      role="img"
+                      aria-label={
+                        insertedFilmDisc === null
+                          ? "DVD slot"
+                          : `CD ${insertedFilmDisc + 1} inserted in the DVD slot`
+                      }
+                    >
+                      {insertedFilmDisc !== null && (
+                        <Image
+                          src={cdImage}
+                          alt=""
+                          className="film-player-slot-disc"
+                        />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="film-player-eject"
+                      onClick={ejectFilmDisc}
+                    >
+                      EJECT
+                    </button>
+                  </div>
+                  <div className="film-player-buttons" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                </section>
+              </div>
+            ) : (
+              <div className="film-disc-selection" aria-label="Choose a CD">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <button
+                    type="button"
+                    className="film-disc-choice"
+                    key={index}
+                    aria-label={`Play CD ${index + 1}`}
+                    onPointerMove={tiltCd}
+                    onPointerLeave={resetCdTilt}
+                    onClick={(event) => selectFilmDisc(event, index)}
+                  >
+                    <span className="film-disc-choice-float">
+                      <Image src={cdImage} alt="" className="film-disc-image" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {filmDiscFlight && (
+              <div
+                className="film-disc-flight"
+                aria-hidden="true"
+                onAnimationEnd={() =>
+                  finishFilmDiscFlight(filmDiscFlight.discIndex)
+                }
+                style={
+                  {
+                    left: filmDiscFlight.left,
+                    top: filmDiscFlight.top,
+                    "--cd-flight-x": filmDiscFlight.offsetX,
+                    "--cd-flight-y": filmDiscFlight.offsetY,
+                    "--cd-flight-scale": filmDiscFlight.scale,
+                  } as FilmDiscFlightStyle
+                }
+              >
+                <Image src={cdImage} alt="" />
+              </div>
+            )}
+            <button
+              type="button"
+              className="film-scene-close"
+              aria-label="Close film scene and return to the home page"
+              onClick={() => filmSceneDialogRef.current?.close()}
+            >
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }
