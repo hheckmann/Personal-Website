@@ -8,6 +8,15 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import balletImage from "../Ballet.jpg";
+import boatingImage from "../Boating.jpg";
+import breadImage from "../Bread.jpg";
+import fishingImage from "../Fishing.jpg";
+import kittyImage from "../Kitty.jpg";
+import photogImage from "../Photog.jpg";
+import runningImage from "../Running.jpg";
+import skiImage from "../Ski.jpg";
+import tinyBumbusImage from "../Tiny Bumbus.jpg";
 
 type Project = {
   category: string;
@@ -18,6 +27,24 @@ type Project = {
   description: string;
   technologies: string[];
   links: { label: string; href: string; download?: boolean }[];
+};
+
+type InterestPreview = {
+  src: string | typeof fishingImage;
+  alt: string;
+};
+
+const interestPreviews: Record<string, InterestPreview> = {
+  "Volunteer work": { src: kittyImage, alt: "A black kitten" },
+  Running: { src: runningImage, alt: "Hailey running" },
+  Ballet: { src: balletImage, alt: "Ballet dancer practicing in a studio" },
+  Skiing: { src: skiImage, alt: "Hailey trying on ski gear" },
+  Boating: { src: boatingImage, alt: "Hailey on a boat at sunset" },
+  Travel: { src: "/hailey-travel.jpg", alt: "Hailey traveling in London" },
+  Baking: { src: breadImage, alt: "Homemade bread on a cutting board" },
+  Animals: { src: tinyBumbusImage, alt: "A puppy being held" },
+  Fishing: { src: fishingImage, alt: "Hailey holding a fish while fishing" },
+  Photography: { src: photogImage, alt: "Hailey taking a photograph" },
 };
 
 const projects: Project[] = [
@@ -241,7 +268,8 @@ export default function Home() {
   const [isIntroPending, setIsIntroPending] = useState(true);
   const [isResumeEnlarged, setIsResumeEnlarged] = useState(false);
   const [resumeZoom, setResumeZoom] = useState(1);
-  const [isTravelHovered, setIsTravelHovered] = useState(false);
+  const [hoveredInterestImage, setHoveredInterestImage] =
+    useState<InterestPreview | null>(null);
   const [copiedContactItem, setCopiedContactItem] = useState<string | null>(
     null,
   );
@@ -714,6 +742,8 @@ export default function Home() {
                   "Boating",
                   "Travel",
                   "Fashion",
+                  "Photography",
+                  "Film",
                   "Baking",
                   "Animals",
                   "Airplanes",
@@ -722,15 +752,13 @@ export default function Home() {
                     key={interest}
                     onPointerEnter={(event) => {
                       recoilTag(event);
-                      if (interest === "Travel" && event.pointerType !== "touch") {
-                        setIsTravelHovered(true);
-                      }
+                      setHoveredInterestImage(
+                        event.pointerType === "touch"
+                          ? null
+                          : interestPreviews[interest] ?? null,
+                      );
                     }}
-                    onPointerLeave={() => {
-                      if (interest === "Travel") {
-                        setIsTravelHovered(false);
-                      }
-                    }}
+                    onPointerLeave={() => setHoveredInterestImage(null)}
                     onAnimationEnd={(event) =>
                       resetTagRecoil(event.currentTarget)
                     }
@@ -744,19 +772,19 @@ export default function Home() {
           <div className="hero-image hero-image-stack">
             <Image
               src="/hailey-image.jpg"
-              alt={isTravelHovered ? "" : "Hailey at the beach"}
-              aria-hidden={isTravelHovered}
+              alt={hoveredInterestImage ? "" : "Hailey at the beach"}
+              aria-hidden={Boolean(hoveredInterestImage)}
               width={2160}
               height={3240}
-              className={`hero-image-layer${isTravelHovered ? "" : " active"}`}
+              className={`hero-image-layer${hoveredInterestImage ? "" : " active"}`}
             />
             <Image
-              src="/hailey-travel.jpg"
-              alt={isTravelHovered ? "Hailey traveling in London" : ""}
-              aria-hidden={!isTravelHovered}
+              src={hoveredInterestImage?.src ?? "/hailey-travel.jpg"}
+              alt={hoveredInterestImage?.alt ?? ""}
+              aria-hidden={!hoveredInterestImage}
               width={2160}
               height={2880}
-              className={`hero-image-layer${isTravelHovered ? " active" : ""}`}
+              className={`hero-image-layer${hoveredInterestImage ? " active" : ""}`}
             />
           </div>
         </section>
