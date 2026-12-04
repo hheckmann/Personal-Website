@@ -362,6 +362,9 @@ export default function Home() {
   const filmSceneDialogRef = useRef<HTMLDialogElement>(null);
   const filmDvdSlotRef = useRef<HTMLDivElement>(null);
   const filmSceneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contactCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const nameTitleRef = useRef<HTMLHeadingElement>(null);
   const dragStartRef = useRef<{
     pointerId: number;
@@ -375,6 +378,13 @@ export default function Home() {
     if (filmSceneTimerRef.current !== null) {
       clearTimeout(filmSceneTimerRef.current);
       filmSceneTimerRef.current = null;
+    }
+  };
+
+  const clearContactCopyTimer = () => {
+    if (contactCopyTimerRef.current !== null) {
+      clearTimeout(contactCopyTimerRef.current);
+      contactCopyTimerRef.current = null;
     }
   };
 
@@ -405,7 +415,13 @@ export default function Home() {
     setIsFilmPlayerVisible(false);
   };
 
-  useEffect(() => clearFilmSceneTimer, []);
+  useEffect(
+    () => () => {
+      clearFilmSceneTimer();
+      clearContactCopyTimer();
+    },
+    [],
+  );
 
   useEffect(() => {
     const dialog = filmSceneDialogRef.current;
@@ -452,13 +468,18 @@ export default function Home() {
   }, [isFilmPlayerVisible, pendingFilmDiscFlight]);
 
   const copyContactItem = async (label: string, value: string) => {
+    clearContactCopyTimer();
     setContactCopyError(null);
+    setCopiedContactItem(null);
     try {
       await navigator.clipboard.writeText(value);
       setCopiedContactItem(label);
+      contactCopyTimerRef.current = setTimeout(() => {
+        contactCopyTimerRef.current = null;
+        setCopiedContactItem(null);
+      }, 2000);
     } catch (error) {
       console.error(`Unable to copy ${label} to clipboard`, error);
-      setCopiedContactItem(null);
       setContactCopyError(`Could not copy ${label}. Please copy it manually.`);
     }
   };
@@ -929,12 +950,10 @@ export default function Home() {
                   "Skiing",
                   "Boating",
                   "Travel",
-                  "Fashion",
                   "Photography",
                   "Film",
                   "Baking",
                   "Animals",
-                  "Airplanes",
                 ].map((interest) => (
                   <li
                     key={interest}
