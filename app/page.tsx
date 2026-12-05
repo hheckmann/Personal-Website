@@ -932,7 +932,7 @@ export default function Home() {
                   Hailey
                 </h1>
               </div>
-              <h2 className="hero-subtitle">Software Engineer</h2>
+              <h2 className="hero-subtitle">a Software Engineer</h2>
             </div>
             <p className="hero-desc">
               Building high-performance software, low-level firmware, AI
