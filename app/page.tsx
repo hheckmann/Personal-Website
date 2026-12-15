@@ -30,6 +30,7 @@ type Project = {
   description: string;
   technologies: string[];
   links: { label: string; href: string; download?: boolean }[];
+  showDetailsLink?: boolean;
 };
 
 type InterestPreview = {
@@ -94,9 +95,10 @@ const projects: Project[] = [
     description:
       "Managed 7 employees to develop the V2 of a biometric measurement device for a client. Integrated onboard processing, and bluetooth conection with custom application made in Flutter. Designing modular mechanical housing for 9 industry-standard devices under government and legally filed patent level requirements specifications. Required custom PCB design and materials sourcing.",
     technologies: ["Management", "PCB", "Flutter", "Prototyping"],
+    showDetailsLink: false,
     links: [
       {
-        label: "See Client Results",
+        label: "View Project",
         href: "https://www.prevailtactical.com/pages/oath",
       },
     ],
@@ -1114,13 +1116,15 @@ export default function Home() {
                             {link.label} &rarr;
                           </a>
                         ))}
-                        <button
-                          type="button"
-                          className="project-details-link"
-                          onClick={() => openProject(index)}
-                        >
-                          View project &rarr;
-                        </button>
+                        {project.showDetailsLink !== false && (
+                          <button
+                            type="button"
+                            className="project-details-link"
+                            onClick={() => openProject(index)}
+                          >
+                            View project &rarr;
+                          </button>
+                        )}
                       </div>
                     </div>
                   </article>
