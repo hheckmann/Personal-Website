@@ -17,12 +17,12 @@
 }
 
 .intro-active .page-reveal {
-  animation: page-elements-reveal 15s linear both;
+  animation: page-elements-reveal 7.5s linear both;
   pointer-events: none;
 }
 
 .intro-active .page-reveal-delayed {
-  animation: page-elements-reveal-delayed 2s cubic-bezier(0.42, 0, 0.58, 1) 13s both;
+  animation: page-elements-reveal-delayed 1s cubic-bezier(0.42, 0, 0.58, 1) 6.5s both;
 }
 
 @keyframes page-elements-reveal-delayed {
@@ -41,15 +41,15 @@
 
 .intro-active .hero-layout-reveal {
   animation:
-    hero-layout-reveal 15s linear both,
-    hero-layout-reveal-opacity 0.35s ease-out 7s both;
+    hero-layout-reveal 7.5s linear both,
+    hero-layout-reveal-opacity 0.35s ease-out 3.5s both;
   transform-origin: var(--hero-origin-x) var(--hero-origin-y);
   pointer-events: none;
 }
 
 .intro-active .hero-layout-reveal .hero-content,
 .intro-active .hero-layout-reveal .hero-image {
-  animation: hero-content-font-align 15s steps(1, end) both;
+  animation: hero-content-font-align 7.5s steps(1, end) both;
 }
 
 @keyframes hero-layout-reveal {
@@ -402,12 +402,12 @@ main {
   white-space: nowrap;
   pointer-events: none;
   transform-origin: center;
-  animation: hero-name-intro 15s linear forwards;
+  animation: hero-name-intro 7.5s linear forwards;
 }
 
 .hero-title-intro-text {
   display: block;
-  animation: hero-name-font-cycle 15s steps(1, end) forwards;
+  animation: hero-name-font-cycle 7.5s steps(1, end) forwards;
 }
 
 .hero-title-intro-width {
