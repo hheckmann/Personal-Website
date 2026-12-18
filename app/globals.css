@@ -339,8 +339,8 @@ main {
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: clamp(2rem, 6vw, 4rem);
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.5fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2.25rem);
   min-height: 65vh;
   align-items: center;
 }
@@ -385,6 +385,113 @@ main {
   margin: 0.5rem 0;
   font-size: 3rem;
   line-height: 1.1;
+}
+
+.hero-name-row {
+  display: flex;
+  width: fit-content;
+  align-items: flex-end;
+}
+
+.hero-name-row .hero-title {
+  flex: 0 0 auto;
+}
+
+.hero-guide {
+  position: relative;
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  min-height: 0;
+}
+
+.hero-guide-visible {
+  min-height: clamp(280px, 42vh, 480px);
+}
+
+.hero-guide-dog {
+  position: relative;
+  width: min(100%, clamp(140px, 16vw, 220px));
+  aspect-ratio: 1;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 18%));
+}
+
+.hero-guide-dog-pose {
+  object-fit: contain;
+  object-position: center bottom;
+  opacity: 0;
+  image-rendering: pixelated;
+}
+
+.hero-guide-dog-pose:first-child {
+  opacity: 1;
+}
+
+.hero-guide-dog.is-animating .hero-guide-dog-pose {
+  animation: bumbus-pose-cycle 18s steps(1, end) infinite;
+}
+
+@keyframes bumbus-pose-cycle {
+  0%,
+  16.6% {
+    opacity: 1;
+  }
+
+  16.67%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.hero-guide-dialogue {
+  position: absolute;
+  top: clamp(0.75rem, 4vh, 2rem);
+  right: calc(100% + 1.25rem);
+  z-index: 1;
+  width: min(205px, calc(100vw - 2rem));
+  padding: 0.75rem 0.9rem;
+  border: 3px solid #e1b45e;
+  border-radius: 18px;
+  background: #fff0c7;
+  box-shadow:
+    0 0 0 3px #30241b,
+    6px 6px 0 3px rgb(0 0 0 / 35%);
+  color: #30241b;
+  font-family: "JetBrains Mono", monospace;
+  font-size: clamp(0.78rem, 1.2vw, 0.95rem);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  animation: hero-guide-dialogue-pop 240ms steps(4, end) both;
+}
+
+.hero-guide-dialogue::after {
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  width: 14px;
+  height: 14px;
+  border-top: 3px solid #e1b45e;
+  border-right: 3px solid #e1b45e;
+  background: #fff0c7;
+  content: "";
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.hero-guide-dialogue p {
+  margin: 0;
+}
+
+@keyframes hero-guide-dialogue-pop {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
 }
 
 .hero-title-hidden {
@@ -911,6 +1018,19 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .tag-list li.tag-recoiling {
     animation: none;
+  }
+
+  .hero-guide-dialogue {
+    animation: none;
+  }
+
+  .hero-guide-dog.is-animating .hero-guide-dog-pose {
+    animation: none;
+    opacity: 0;
+  }
+
+  .hero-guide-dog.is-animating .hero-guide-dog-pose:first-child {
+    opacity: 1;
   }
 
   .tag-list li {
@@ -2149,6 +2269,25 @@ footer {
 }
 
 @media (max-width: 760px) {
+  .hero-guide-visible {
+    min-height: clamp(240px, 32vh, 280px);
+  }
+
+  .hero-guide-dog {
+    width: clamp(170px, 46vw, 210px);
+    transform: translate(60px, -1rem);
+  }
+
+  .hero-guide-dialogue {
+    top: 50%;
+    right: auto;
+    left: 0;
+    width: min(145px, 42%);
+    padding: 0.65rem 0.7rem;
+    font-size: clamp(0.65rem, 2.8vw, 0.76rem);
+    transform: translateY(-50%);
+  }
+
   .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;

@@ -138,6 +138,8 @@ const projects: Project[] = [
 
 type Theme = "dark" | "light";
 
+type WelcomePhase = "waiting" | "greeting" | "clearing" | "mission";
+
 type NameIntro = {
   heroOriginX: number;
   heroOriginY: number;
@@ -343,6 +345,7 @@ export default function Home() {
   const [theme, setTheme] = useState<Theme>("dark");
   const [nameIntro, setNameIntro] = useState<NameIntro | null>(null);
   const [isIntroPending, setIsIntroPending] = useState(true);
+  const [welcomePhase, setWelcomePhase] = useState<WelcomePhase>("waiting");
   const [isResumeEnlarged, setIsResumeEnlarged] = useState(false);
   const [resumeZoom, setResumeZoom] = useState(1);
   const [hoveredInterestImage, setHoveredInterestImage] =
@@ -678,6 +681,30 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (isIntroPending || nameIntro !== null) {
+      return;
+    }
+
+    let delay: number;
+    let nextPhase: WelcomePhase;
+    if (welcomePhase === "waiting") {
+      delay = 2200;
+      nextPhase = "greeting";
+    } else if (welcomePhase === "greeting") {
+      delay = 3000;
+      nextPhase = "clearing";
+    } else if (welcomePhase === "clearing") {
+      delay = 500;
+      nextPhase = "mission";
+    } else {
+      return;
+    }
+
+    const timerId = window.setTimeout(() => setWelcomePhase(nextPhase), delay);
+    return () => window.clearTimeout(timerId);
+  }, [isIntroPending, nameIntro, welcomePhase]);
+
+  useEffect(() => {
     const dialog = resumeDialogRef.current;
     if (isResumeEnlarged && dialog && !dialog.open) {
       dialog.showModal();
@@ -885,6 +912,8 @@ export default function Home() {
     setIsResumeEnlarged(false);
   };
 
+  const isWelcomeVisible = !isIntroPending && nameIntro === null;
+
   return (
     <div
       className={`page-shell${nameIntro ? " intro-active" : isIntroPending ? " intro-pending" : ""}`}
@@ -927,12 +956,14 @@ export default function Home() {
             <div className="hero-intro">
               <div className="hero-name">
                 <p className="tagline">Hello, I&apos;m</p>
-                <h1
-                  ref={nameTitleRef}
-                  className={`hero-title${nameIntro ? " hero-title-hidden" : ""}`}
-                >
-                  Hailey
-                </h1>
+                <div className="hero-name-row">
+                  <h1
+                    ref={nameTitleRef}
+                    className={`hero-title${nameIntro ? " hero-title-hidden" : ""}`}
+                  >
+                    Hailey
+                  </h1>
+                </div>
               </div>
               <h2 className="hero-subtitle">a Software Engineer</h2>
             </div>
@@ -989,6 +1020,53 @@ export default function Home() {
                 ))}
               </ul>
             </div>
+          </div>
+          <div
+            className={`hero-guide${isWelcomeVisible ? " hero-guide-visible" : ""}`}
+          >
+            {isWelcomeVisible && (
+              <>
+                <div
+                  className={`hero-guide-dog${welcomePhase === "mission" ? " is-animating" : ""}`}
+                  role="img"
+                  aria-label="Bumbus the golden retriever"
+                >
+                  {[
+                    "bumbus-sit.png",
+                    "bumbus-look.png",
+                    "bumbus-bored.png",
+                    "bumbus-sleepy.png",
+                    "bumbus-play.png",
+                    "bumbus-play-2.png",
+                  ].map((src, index) => (
+                    <Image
+                      key={src}
+                      src={`/${src}`}
+                      alt=""
+                      aria-hidden="true"
+                      fill
+                      sizes="220px"
+                      className="hero-guide-dog-pose"
+                      style={{ animationDelay: `${index * -3}s` }}
+                    />
+                  ))}
+                </div>
+                {(welcomePhase === "greeting" ||
+                  welcomePhase === "mission") && (
+                  <div
+                    className="hero-guide-dialogue"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <p key={welcomePhase}>
+                      {welcomePhase === "greeting"
+                        ? "Hello Traveler! My name is Scooby..."
+                        : "My job is to show you around hehe..."}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
           </div>
           <div className="hero-image hero-image-stack">
             <Image
