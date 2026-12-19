@@ -439,19 +439,22 @@ main {
 }
 
 .hero-guide-dialogue {
+  --dialogue-bg: color-mix(in srgb, var(--bg-card) 72%, var(--accent) 28%);
+
   position: absolute;
   top: clamp(0.75rem, 4vh, 2rem);
-  right: calc(100% + 1.25rem);
+  right: calc(100% - 0.75rem);
   z-index: 1;
   width: min(205px, calc(100vw - 2rem));
   padding: 0.75rem 0.9rem;
-  border: 3px solid #e1b45e;
+  border: 3px solid var(--border);
   border-radius: 18px;
-  background: #fff0c7;
+  background: var(--dialogue-bg);
   box-shadow:
-    0 0 0 3px #30241b,
-    6px 6px 0 3px rgb(0 0 0 / 35%);
-  color: #30241b;
+    0 0 0 2px var(--bg-primary),
+    0 0 0 4px var(--cloud-blush),
+    4px 4px 0 2px rgb(0 0 0 / 28%);
+  color: var(--text-main);
   font-family: "JetBrains Mono", monospace;
   font-size: clamp(0.78rem, 1.2vw, 0.95rem);
   font-weight: 700;
@@ -460,21 +463,39 @@ main {
   animation: hero-guide-dialogue-pop 240ms steps(4, end) both;
 }
 
+.hero-guide-dialogue:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+button.hero-guide-dialogue {
+  cursor: pointer;
+}
+
 .hero-guide-dialogue::after {
   position: absolute;
   top: 50%;
   right: -11px;
   width: 14px;
   height: 14px;
-  border-top: 3px solid #e1b45e;
-  border-right: 3px solid #e1b45e;
-  background: #fff0c7;
+  border-top: 3px solid var(--border);
+  border-right: 3px solid var(--border);
+  background: var(--dialogue-bg);
   content: "";
   transform: translateY(-50%) rotate(45deg);
 }
 
 .hero-guide-dialogue p {
   margin: 0;
+}
+
+.hero-guide-dialogue-hint {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--accent);
 }
 
 @keyframes hero-guide-dialogue-pop {
@@ -2267,7 +2288,7 @@ footer {
   .hero-guide-dialogue {
     top: 50%;
     right: auto;
-    left: 0;
+    left: 0.75rem;
     width: min(145px, 42%);
     padding: 0.65rem 0.7rem;
     font-size: clamp(0.65rem, 2.8vw, 0.76rem);

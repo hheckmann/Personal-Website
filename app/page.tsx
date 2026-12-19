@@ -138,7 +138,7 @@ const projects: Project[] = [
 
 type Theme = "dark" | "light";
 
-type WelcomePhase = "waiting" | "greeting" | "clearing" | "mission";
+type WelcomePhase = "waiting" | "greeting" | "mission";
 
 type NameIntro = {
   heroOriginX: number;
@@ -686,22 +686,11 @@ export default function Home() {
       return;
     }
 
-    let delay: number;
-    let nextPhase: WelcomePhase;
-    if (welcomePhase === "waiting") {
-      delay = 2200;
-      nextPhase = "greeting";
-    } else if (welcomePhase === "greeting") {
-      delay = 3000;
-      nextPhase = "clearing";
-    } else if (welcomePhase === "clearing") {
-      delay = 500;
-      nextPhase = "mission";
-    } else {
+    if (welcomePhase !== "waiting") {
       return;
     }
 
-    const timerId = window.setTimeout(() => setWelcomePhase(nextPhase), delay);
+    const timerId = window.setTimeout(() => setWelcomePhase("greeting"), 2200);
     return () => window.clearTimeout(timerId);
   }, [isIntroPending, nameIntro, welcomePhase]);
 
@@ -1069,18 +1058,27 @@ export default function Home() {
                     />
                   ))}
                 </button>
-                {(welcomePhase === "greeting" ||
-                  welcomePhase === "mission") && (
+                {welcomePhase === "greeting" && (
+                  <button
+                    type="button"
+                    className="hero-guide-dialogue"
+                    aria-label="Continue Scooby's dialogue"
+                    aria-live="polite"
+                    onClick={() => setWelcomePhase("mission")}
+                  >
+                    <p>Hello Traveler! My name is Scooby...</p>
+                    <small className="hero-guide-dialogue-hint">
+                      Click me
+                    </small>
+                  </button>
+                )}
+                {welcomePhase === "mission" && (
                   <div
                     className="hero-guide-dialogue"
                     role="status"
                     aria-live="polite"
                   >
-                    <p key={welcomePhase}>
-                      {welcomePhase === "greeting"
-                        ? "Hello Traveler! My name is Scooby..."
-                        : "My job is to show you around hehe..."}
-                    </p>
+                    <p>My job is to show you around hehe...</p>
                   </div>
                 )}
               </>
