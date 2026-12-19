@@ -346,6 +346,7 @@ export default function Home() {
   const [nameIntro, setNameIntro] = useState<NameIntro | null>(null);
   const [isIntroPending, setIsIntroPending] = useState(true);
   const [welcomePhase, setWelcomePhase] = useState<WelcomePhase>("waiting");
+  const [bumbusPlayStep, setBumbusPlayStep] = useState(0);
   const [isResumeEnlarged, setIsResumeEnlarged] = useState(false);
   const [resumeZoom, setResumeZoom] = useState(1);
   const [hoveredInterestImage, setHoveredInterestImage] =
@@ -705,6 +706,18 @@ export default function Home() {
   }, [isIntroPending, nameIntro, welcomePhase]);
 
   useEffect(() => {
+    if (bumbusPlayStep === 0) {
+      return;
+    }
+
+    const timerId = window.setTimeout(
+      () => setBumbusPlayStep((step) => (step === 4 ? 0 : step + 1)),
+      250,
+    );
+    return () => window.clearTimeout(timerId);
+  }, [bumbusPlayStep]);
+
+  useEffect(() => {
     const dialog = resumeDialogRef.current;
     if (isResumeEnlarged && dialog && !dialog.open) {
       dialog.showModal();
@@ -1026,19 +1039,25 @@ export default function Home() {
           >
             {isWelcomeVisible && (
               <>
-                <div
-                  className={`hero-guide-dog${welcomePhase === "mission" ? " is-animating" : ""}`}
-                  role="img"
-                  aria-label="Bumbus the golden retriever"
+                <button
+                  type="button"
+                  className="hero-guide-dog"
+                  aria-label="Make Bumbus play"
+                  onClick={() =>
+                    setBumbusPlayStep((step) => (step === 0 ? 1 : step))
+                  }
                 >
                   {[
-                    "bumbus-sit.png",
-                    "bumbus-look.png",
-                    "bumbus-bored.png",
-                    "bumbus-sleepy.png",
-                    "bumbus-play.png",
-                    "bumbus-play-2.png",
-                  ].map((src, index) => (
+                    { src: "bumbus-sit.png", visible: bumbusPlayStep === 0 },
+                    {
+                      src: "bumbus-play.png",
+                      visible: bumbusPlayStep === 1 || bumbusPlayStep === 3,
+                    },
+                    {
+                      src: "bumbus-play-2.png",
+                      visible: bumbusPlayStep === 2 || bumbusPlayStep === 4,
+                    },
+                  ].map(({ src, visible }) => (
                     <Image
                       key={src}
                       src={`/${src}`}
@@ -1046,11 +1065,10 @@ export default function Home() {
                       aria-hidden="true"
                       fill
                       sizes="220px"
-                      className="hero-guide-dog-pose"
-                      style={{ animationDelay: `${index * -3}s` }}
+                      className={`hero-guide-dog-pose${visible ? " is-visible" : ""}`}
                     />
                   ))}
-                </div>
+                </button>
                 {(welcomePhase === "greeting" ||
                   welcomePhase === "mission") && (
                   <div

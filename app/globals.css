@@ -401,7 +401,7 @@ main {
   position: relative;
   display: grid;
   align-self: stretch;
-  place-items: center;
+  place-items: start center;
   min-height: 0;
 }
 
@@ -411,9 +411,19 @@ main {
 
 .hero-guide-dog {
   position: relative;
+  display: block;
   width: min(100%, clamp(140px, 16vw, 220px));
   aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
   filter: drop-shadow(0 8px 10px rgb(0 0 0 / 18%));
+  cursor: pointer;
+}
+
+.hero-guide-dog:focus-visible {
+  outline: 3px solid #e1b45e;
+  outline-offset: 4px;
 }
 
 .hero-guide-dog-pose {
@@ -421,26 +431,11 @@ main {
   object-position: center bottom;
   opacity: 0;
   image-rendering: pixelated;
+  transition: none;
 }
 
-.hero-guide-dog-pose:first-child {
+.hero-guide-dog-pose.is-visible {
   opacity: 1;
-}
-
-.hero-guide-dog.is-animating .hero-guide-dog-pose {
-  animation: bumbus-pose-cycle 18s steps(1, end) infinite;
-}
-
-@keyframes bumbus-pose-cycle {
-  0%,
-  16.6% {
-    opacity: 1;
-  }
-
-  16.67%,
-  100% {
-    opacity: 0;
-  }
 }
 
 .hero-guide-dialogue {
@@ -1022,15 +1017,6 @@ main {
 
   .hero-guide-dialogue {
     animation: none;
-  }
-
-  .hero-guide-dog.is-animating .hero-guide-dog-pose {
-    animation: none;
-    opacity: 0;
-  }
-
-  .hero-guide-dog.is-animating .hero-guide-dog-pose:first-child {
-    opacity: 1;
   }
 
   .tag-list li {
