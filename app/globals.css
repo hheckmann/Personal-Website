@@ -409,6 +409,33 @@ main {
   min-height: clamp(280px, 42vh, 480px);
 }
 
+.tour-guide-overlay {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 6rem;
+  z-index: 90;
+  display: block;
+  width: clamp(100px, 10vw, 130px);
+  pointer-events: none;
+}
+
+.tour-guide-overlay .hero-guide-dog,
+.tour-guide-overlay .hero-guide-dialogue {
+  pointer-events: auto;
+}
+
+.tour-guide-overlay .hero-guide-dog {
+  width: 100%;
+  transform: none;
+}
+
+.tour-guide-overlay .hero-guide-dialogue {
+  top: 50%;
+  right: calc(100% - 0.75rem);
+  width: min(190px, calc(100vw - 12rem));
+  transform: translateY(-50%);
+}
+
 .hero-guide-dog {
   position: relative;
   display: block;
@@ -496,6 +523,36 @@ button.hero-guide-dialogue {
   font-weight: 500;
   line-height: 1.2;
   color: var(--accent);
+}
+
+.hero-guide-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.hero-guide-option {
+  display: inline-flex;
+  min-height: 1.9rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-main);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hero-guide-option:hover,
+.hero-guide-option:focus-visible {
+  border-color: var(--accent);
 }
 
 @keyframes hero-guide-dialogue-pop {
@@ -994,6 +1051,26 @@ button.hero-guide-dialogue {
   animation: tag-recoil 320ms ease-out both;
 }
 
+.interest-tag-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.interest-tag-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.hero-interests .tag-list li.interest-tag.is-selected {
+  border-color: var(--accent);
+  color: var(--text-main);
+}
+
 .hero-interests .tag-list li.interest-tag.tag-recoiling {
   animation: interest-tag-recoil 500ms ease-out both;
 }
@@ -1032,6 +1109,10 @@ button.hero-guide-dialogue {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .tag-list li.tag-recoiling {
     animation: none;
   }
@@ -2285,11 +2366,32 @@ footer {
     transform: translate(60px, -1rem);
   }
 
+  .tour-guide-overlay {
+    right: 0.75rem;
+    bottom: 5.5rem;
+    width: clamp(88px, 24vw, 110px);
+  }
+
+  .tour-guide-overlay .hero-guide-dog {
+    width: 100%;
+    transform: none;
+  }
+
   .hero-guide-dialogue {
     top: 50%;
     right: auto;
     left: 0.75rem;
     width: min(145px, 42%);
+    padding: 0.65rem 0.7rem;
+    font-size: clamp(0.65rem, 2.8vw, 0.76rem);
+    transform: translateY(-50%);
+  }
+
+  .tour-guide-overlay .hero-guide-dialogue {
+    top: 50%;
+    right: calc(100% - 0.75rem);
+    left: auto;
+    width: min(165px, calc(100vw - 8rem));
     padding: 0.65rem 0.7rem;
     font-size: clamp(0.65rem, 2.8vw, 0.76rem);
     transform: translateY(-50%);

@@ -138,7 +138,19 @@ const projects: Project[] = [
 
 type Theme = "dark" | "light";
 
-type WelcomePhase = "waiting" | "greeting" | "mission";
+type WelcomePhase =
+  | "waiting"
+  | "greeting"
+  | "mission"
+  | "about-summary"
+  | "interest-tips"
+  | "experience-choice"
+  | "project-thanks"
+  | "resume-intro"
+  | "resume-choice"
+  | "visit-thanks"
+  | "contact-info"
+  | "farewell";
 
 type NameIntro = {
   heroOriginX: number;
@@ -347,6 +359,7 @@ export default function Home() {
   const [isIntroPending, setIsIntroPending] = useState(true);
   const [welcomePhase, setWelcomePhase] = useState<WelcomePhase>("waiting");
   const [bumbusPlayStep, setBumbusPlayStep] = useState(0);
+  const [selectedInterest, setSelectedInterest] = useState<string | null>(null);
   const [isResumeEnlarged, setIsResumeEnlarged] = useState(false);
   const [resumeZoom, setResumeZoom] = useState(1);
   const [hoveredInterestImage, setHoveredInterestImage] =
@@ -363,6 +376,13 @@ export default function Home() {
     null,
   );
   const [contactCopyError, setContactCopyError] = useState<string | null>(null);
+  const isGuideFloating =
+    welcomePhase !== "waiting" &&
+    welcomePhase !== "greeting" &&
+    welcomePhase !== "mission";
+  const isGuidedTourActive = isGuideFloating && welcomePhase !== "farewell";
+  const shouldPauseProjectAutoplay =
+    isGuidedTourActive || selectedProjectIndex !== null;
   const resumeDialogRef = useRef<HTMLDialogElement>(null);
   const projectDialogRef = useRef<HTMLDialogElement>(null);
   const filmSceneDialogRef = useRef<HTMLDialogElement>(null);
@@ -891,10 +911,10 @@ export default function Home() {
 
   useEffect(() => {
     if (
+      shouldPauseProjectAutoplay ||
       isPointerDown ||
       isDragging ||
-      isCarouselTransitioning ||
-      selectedProjectIndex !== null
+      isCarouselTransitioning
     ) {
       return;
     }
@@ -906,7 +926,7 @@ export default function Home() {
     isPointerDown,
     isDragging,
     isCarouselTransitioning,
-    selectedProjectIndex,
+    shouldPauseProjectAutoplay,
   ]);
 
   const closeResumeDialog = () => {
@@ -914,13 +934,212 @@ export default function Home() {
     setIsResumeEnlarged(false);
   };
 
+  const scrollToTourSection = (
+    sectionId: "projects" | "resume" | "contact",
+  ) => {
+    const section = document.getElementById(sectionId);
+    if (!section) {
+      console.error(`Unable to find the #${sectionId} section for Scooby's tour.`);
+      return;
+    }
+
+    section.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
+  };
+
+  const advanceWelcome = () => {
+    switch (welcomePhase) {
+      case "greeting":
+        setWelcomePhase("mission");
+        break;
+      case "mission":
+        setWelcomePhase("about-summary");
+        break;
+      case "about-summary":
+        setWelcomePhase("interest-tips");
+        break;
+      case "interest-tips":
+        setWelcomePhase("experience-choice");
+        scrollToTourSection("projects");
+        break;
+      case "project-thanks":
+        setWelcomePhase("resume-intro");
+        scrollToTourSection("resume");
+        break;
+      case "resume-intro":
+        setWelcomePhase("resume-choice");
+        break;
+      case "visit-thanks":
+        setWelcomePhase("contact-info");
+        scrollToTourSection("contact");
+        break;
+      case "contact-info":
+        setWelcomePhase("farewell");
+        break;
+      default:
+        break;
+    }
+  };
+
+  const selectTourExperience = (label: string) => {
+    const projectIndex = projects.findIndex((project) => project.label === label);
+    if (projectIndex === -1) {
+      console.error(`Scooby's tour has no project category named "${label}".`);
+      return;
+    }
+
+    if (projectIndex !== activeProjectIndex) {
+      const shouldAnimate = !window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      carouselTransitionRef.current = shouldAnimate;
+      setIsCarouselTransitioning(shouldAnimate);
+      setActiveProjectIndex(projectIndex);
+      setCarouselPosition(projectIndex + 1);
+    }
+
+    setWelcomePhase("project-thanks");
+  };
+
   const isWelcomeVisible = !isIntroPending && nameIntro === null;
+  const dialogueMessages: Partial<Record<WelcomePhase, string>> = {
+    greeting: "Hello Traveler! My name is Scooby...",
+    mission: "My job is to show you around hehe...",
+    "about-summary":
+      "This area summarizes Hailey's work focus and hobbies...",
+    "interest-tips": "Hover or click on the interests...",
+    "experience-choice": "What experience are you looking for...",
+    "project-thanks": "Great! I think you will find that here!...",
+    "resume-intro": "This is Hailey's Resume...",
+    "resume-choice": "Would you like a copy?...",
+    "visit-thanks": "Well Traveler... Thank you for coming around...",
+    "contact-info":
+      "If you want to contact Hailey, here's all her information...",
+    farewell: "Stay safe and stay sane Traveler...",
+  };
+  const dialogueMessage = dialogueMessages[welcomePhase];
+  const guideDog = (
+    <button
+      type="button"
+      className="hero-guide-dog"
+      aria-label="Make Bumbus play"
+      onClick={() =>
+        setBumbusPlayStep((step) => (step === 0 ? 1 : step))
+      }
+    >
+      {[
+        { src: "bumbus-sit.png", visible: bumbusPlayStep === 0 },
+        {
+          src: "bumbus-play.png",
+          visible: bumbusPlayStep === 1 || bumbusPlayStep === 3,
+        },
+        {
+          src: "bumbus-play-2.png",
+          visible: bumbusPlayStep === 2 || bumbusPlayStep === 4,
+        },
+      ].map(({ src, visible }) => (
+        <Image
+          key={src}
+          src={`/${src}`}
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="220px"
+          className={`hero-guide-dog-pose${visible ? " is-visible" : ""}`}
+        />
+      ))}
+    </button>
+  );
+  const guideDialogue = dialogueMessage ? (
+    welcomePhase === "experience-choice" ||
+    welcomePhase === "resume-choice" ? (
+      <div
+        className="hero-guide-dialogue"
+        role="status"
+        aria-live="polite"
+      >
+        <p>{dialogueMessage}</p>
+        <div className="hero-guide-options">
+          {welcomePhase === "experience-choice" ? (
+            <>
+              <button
+                type="button"
+                className="hero-guide-option"
+                onClick={() => selectTourExperience("Systems")}
+              >
+                Systems
+              </button>
+              <button
+                type="button"
+                className="hero-guide-option"
+                onClick={() => selectTourExperience("Web Development")}
+              >
+                Web Development
+              </button>
+            </>
+          ) : (
+            <>
+              <a
+                className="hero-guide-option"
+                href="/Hailey-Heckmann-2026-Resume.pdf"
+                download="Hailey-Heckmann-2026-Resume.pdf"
+                onClick={() => setWelcomePhase("visit-thanks")}
+              >
+                Download
+              </a>
+              <button
+                type="button"
+                className="hero-guide-option"
+                onClick={() => setWelcomePhase("visit-thanks")}
+              >
+                Not now
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    ) : welcomePhase === "farewell" ? (
+      <div
+        className="hero-guide-dialogue"
+        role="status"
+        aria-live="polite"
+      >
+        <p>{dialogueMessage}</p>
+      </div>
+    ) : (
+      <button
+        type="button"
+        className="hero-guide-dialogue"
+        aria-label="Continue Scooby's dialogue"
+        aria-live="polite"
+        onClick={advanceWelcome}
+      >
+        <p>{dialogueMessage}</p>
+        {welcomePhase === "greeting" && (
+          <small className="hero-guide-dialogue-hint">Click me</small>
+        )}
+      </button>
+    )
+  ) : null;
 
   return (
     <div
       className={`page-shell${nameIntro ? " intro-active" : isIntroPending ? " intro-pending" : ""}`}
       inert={nameIntro !== null}
     >
+      {isWelcomeVisible && isGuideFloating && (
+        <aside
+          className="tour-guide-overlay"
+          aria-label="Scooby's guided tour"
+        >
+          {guideDog}
+          {guideDialogue}
+        </aside>
+      )}
       <header className="navbar page-reveal page-reveal-bottom page-reveal-delayed">
         <nav className="nav-links" aria-label="Main navigation">
           <a href="#about">About</a>
@@ -992,7 +1211,7 @@ export default function Home() {
                 ].map((interest) => (
                   <li
                     key={interest}
-                    className="interest-tag"
+                    className={`interest-tag${selectedInterest === interest ? " is-selected" : ""}`}
                     onPointerEnter={(event) => {
                       recoilTag(event, 6);
                       clearFilmSceneTimer();
@@ -1009,15 +1228,39 @@ export default function Home() {
                           : interestPreviews[interest] ?? null,
                       );
                     }}
-                    onPointerLeave={() => {
+                    onPointerLeave={(event) => {
                       clearFilmSceneTimer();
-                      setHoveredInterestImage(null);
+                      if (event.pointerType !== "touch") {
+                        setHoveredInterestImage(
+                          selectedInterest
+                            ? interestPreviews[selectedInterest] ?? null
+                            : null,
+                        );
+                      }
                     }}
                     onAnimationEnd={(event) =>
                       resetTagRecoil(event.currentTarget)
                     }
                   >
-                    {interest}
+                    <button
+                      type="button"
+                      className="interest-tag-button"
+                      aria-pressed={selectedInterest === interest}
+                      onClick={() => {
+                        setSelectedInterest(interest);
+                        if (interest === "Film") {
+                          clearFilmSceneTimer();
+                          setHoveredInterestImage(null);
+                          setIsFilmSceneOpen(true);
+                          return;
+                        }
+                        setHoveredInterestImage(
+                          interestPreviews[interest] ?? null,
+                        );
+                      }}
+                    >
+                      {interest}
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -1026,61 +1269,10 @@ export default function Home() {
           <div
             className={`hero-guide${isWelcomeVisible ? " hero-guide-visible" : ""}`}
           >
-            {isWelcomeVisible && (
+            {isWelcomeVisible && !isGuideFloating && (
               <>
-                <button
-                  type="button"
-                  className="hero-guide-dog"
-                  aria-label="Make Bumbus play"
-                  onClick={() =>
-                    setBumbusPlayStep((step) => (step === 0 ? 1 : step))
-                  }
-                >
-                  {[
-                    { src: "bumbus-sit.png", visible: bumbusPlayStep === 0 },
-                    {
-                      src: "bumbus-play.png",
-                      visible: bumbusPlayStep === 1 || bumbusPlayStep === 3,
-                    },
-                    {
-                      src: "bumbus-play-2.png",
-                      visible: bumbusPlayStep === 2 || bumbusPlayStep === 4,
-                    },
-                  ].map(({ src, visible }) => (
-                    <Image
-                      key={src}
-                      src={`/${src}`}
-                      alt=""
-                      aria-hidden="true"
-                      fill
-                      sizes="220px"
-                      className={`hero-guide-dog-pose${visible ? " is-visible" : ""}`}
-                    />
-                  ))}
-                </button>
-                {welcomePhase === "greeting" && (
-                  <button
-                    type="button"
-                    className="hero-guide-dialogue"
-                    aria-label="Continue Scooby's dialogue"
-                    aria-live="polite"
-                    onClick={() => setWelcomePhase("mission")}
-                  >
-                    <p>Hello Traveler! My name is Scooby...</p>
-                    <small className="hero-guide-dialogue-hint">
-                      Click me
-                    </small>
-                  </button>
-                )}
-                {welcomePhase === "mission" && (
-                  <div
-                    className="hero-guide-dialogue"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <p>My job is to show you around hehe...</p>
-                  </div>
-                )}
+                {guideDog}
+                {guideDialogue}
               </>
             )}
           </div>
