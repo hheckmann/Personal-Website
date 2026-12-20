@@ -436,6 +436,21 @@ main {
   transform: translateY(-50%);
 }
 
+.tour-guide-overlay .hero-guide-dialogue--tag-options {
+  top: auto;
+  bottom: calc(100% - 0.75rem);
+  width: min(440px, calc(100vw - 12rem));
+  max-height: min(65vh, 34rem);
+  overflow-y: auto;
+  transform: none;
+}
+
+.tour-guide-overlay .hero-guide-dialogue--tag-options::after {
+  top: auto;
+  bottom: 1.5rem;
+  transform: rotate(45deg);
+}
+
 .hero-guide-dog {
   position: relative;
   display: block;
@@ -553,6 +568,30 @@ button.hero-guide-dialogue {
 .hero-guide-option:hover,
 .hero-guide-option:focus-visible {
   border-color: var(--accent);
+}
+
+.hero-guide-options--tags {
+  gap: 0.45rem;
+}
+
+.project-tag-bubble {
+  min-height: 2rem;
+  white-space: nowrap;
+}
+
+.project-tag-bubble--small {
+  padding: 0.2rem 0.48rem;
+  font-size: 0.66rem;
+}
+
+.project-tag-bubble--medium {
+  padding: 0.32rem 0.64rem;
+  font-size: 0.74rem;
+}
+
+.project-tag-bubble--large {
+  padding: 0.42rem 0.78rem;
+  font-size: 0.82rem;
 }
 
 @keyframes hero-guide-dialogue-pop {
@@ -2395,6 +2434,14 @@ footer {
     padding: 0.65rem 0.7rem;
     font-size: clamp(0.65rem, 2.8vw, 0.76rem);
     transform: translateY(-50%);
+  }
+
+  .tour-guide-overlay .hero-guide-dialogue--tag-options {
+    top: auto;
+    bottom: calc(100% - 0.75rem);
+    width: min(320px, calc(100vw - 6rem));
+    max-height: min(60vh, 30rem);
+    transform: none;
   }
 
   .hero {

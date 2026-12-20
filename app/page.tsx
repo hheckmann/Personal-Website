@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -135,6 +137,10 @@ const projects: Project[] = [
     links: [{ label: "View website", href: "https://create.uga.edu/" }],
   },
 ];
+
+const projectTags = Array.from(
+  new Set(projects.flatMap((project) => project.technologies)),
+);
 
 type Theme = "dark" | "light";
 
@@ -347,6 +353,9 @@ type FilmDiscFlightStyle = CSSProperties & {
 export default function Home() {
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
   const [carouselPosition, setCarouselPosition] = useState(1);
+  const [selectedProjectTag, setSelectedProjectTag] = useState<string | null>(
+    null,
+  );
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isPointerDown, setIsPointerDown] = useState(false);
@@ -737,6 +746,27 @@ export default function Home() {
 
   const selectedProject =
     selectedProjectIndex === null ? null : projects[selectedProjectIndex];
+  const visibleProjectIndices = useMemo(
+    () =>
+      projects.reduce<number[]>((indices, project, index) => {
+        if (
+          selectedProjectTag === null ||
+          project.technologies.includes(selectedProjectTag)
+        ) {
+          indices.push(index);
+        }
+        return indices;
+      }, []),
+    [selectedProjectTag],
+  );
+  const visibleProjectSlides =
+    visibleProjectIndices.length > 0
+      ? [
+          visibleProjectIndices[visibleProjectIndices.length - 1],
+          ...visibleProjectIndices,
+          visibleProjectIndices[0],
+        ]
+      : [];
   const fontWidthStyle: Record<`--intro-width-${number}`, number> | undefined =
     nameIntro?.fontWidthScales.reduce<
       Record<`--intro-width-${number}`, number>
@@ -815,27 +845,33 @@ export default function Home() {
     setSelectedProjectIndex(null);
   };
 
-  const changeProject = (direction: -1 | 1) => {
-    if (carouselTransitionRef.current) {
-      return;
-    }
+  const changeProject = useCallback(
+    (direction: -1 | 1) => {
+      if (carouselTransitionRef.current || visibleProjectIndices.length < 2) {
+        return;
+      }
 
-    carouselTransitionRef.current = true;
-    setIsCarouselTransitioning(true);
-    setActiveProjectIndex(
-      (index) => (index + direction + projects.length) % projects.length,
-    );
-    setCarouselPosition((position) => position + direction);
-  };
+      const activeVisibleIndex =
+        visibleProjectIndices.indexOf(activeProjectIndex);
+      const nextVisibleIndex =
+        (activeVisibleIndex + direction + visibleProjectIndices.length) %
+        visibleProjectIndices.length;
+      carouselTransitionRef.current = true;
+      setIsCarouselTransitioning(true);
+      setActiveProjectIndex(visibleProjectIndices[nextVisibleIndex]);
+      setCarouselPosition((position) => position + direction);
+    },
+    [activeProjectIndex, visibleProjectIndices],
+  );
 
   const finishCarouselTransition = () => {
     setIsCarouselTransitioning(false);
     carouselTransitionRef.current = false;
     setCarouselPosition((position) => {
       if (position === 0) {
-        return projects.length;
+        return visibleProjectIndices.length;
       }
-      if (position === projects.length + 1) {
+      if (position === visibleProjectIndices.length + 1) {
         return 1;
       }
       return position;
@@ -927,6 +963,8 @@ export default function Home() {
     isDragging,
     isCarouselTransitioning,
     shouldPauseProjectAutoplay,
+    selectedProjectTag,
+    changeProject,
   ]);
 
   const closeResumeDialog = () => {
@@ -985,23 +1023,21 @@ export default function Home() {
     }
   };
 
-  const selectTourExperience = (label: string) => {
-    const projectIndex = projects.findIndex((project) => project.label === label);
-    if (projectIndex === -1) {
-      console.error(`Scooby's tour has no project category named "${label}".`);
+  const selectTourTag = (tag: string | null) => {
+    const matchingProjectIndex = projects.findIndex(
+      (project) => tag === null || project.technologies.includes(tag),
+    );
+    if (matchingProjectIndex === -1) {
+      console.error(`Scooby's tour has no project tagged "${tag}".`);
       return;
     }
 
-    if (projectIndex !== activeProjectIndex) {
-      const shouldAnimate = !window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      carouselTransitionRef.current = shouldAnimate;
-      setIsCarouselTransitioning(shouldAnimate);
-      setActiveProjectIndex(projectIndex);
-      setCarouselPosition(projectIndex + 1);
-    }
-
+    carouselTransitionRef.current = false;
+    setIsCarouselTransitioning(false);
+    setSelectedProjectTag(tag);
+    setActiveProjectIndex(matchingProjectIndex);
+    setCarouselPosition(1);
+    setDragOffset(0);
     setWelcomePhase("project-thanks");
   };
 
@@ -1058,28 +1094,34 @@ export default function Home() {
     welcomePhase === "experience-choice" ||
     welcomePhase === "resume-choice" ? (
       <div
-        className="hero-guide-dialogue"
+        className={`hero-guide-dialogue${welcomePhase === "experience-choice" ? " hero-guide-dialogue--tag-options" : ""}`}
         role="status"
         aria-live="polite"
       >
         <p>{dialogueMessage}</p>
-        <div className="hero-guide-options">
+        <div
+          className={`hero-guide-options${welcomePhase === "experience-choice" ? " hero-guide-options--tags" : ""}`}
+        >
           {welcomePhase === "experience-choice" ? (
             <>
-              <button
-                type="button"
-                className="hero-guide-option"
-                onClick={() => selectTourExperience("Systems")}
-              >
-                Systems
-              </button>
-              <button
-                type="button"
-                className="hero-guide-option"
-                onClick={() => selectTourExperience("Web Development")}
-              >
-                Web Development
-              </button>
+              {[null, ...projectTags].map((tag) => {
+                const size =
+                  tag === null || tag.length > 14
+                    ? "large"
+                    : tag.length < 7
+                      ? "small"
+                      : "medium";
+                return (
+                  <button
+                    type="button"
+                    className={`hero-guide-option project-tag-bubble project-tag-bubble--${size}`}
+                    key={tag ?? "all"}
+                    onClick={() => selectTourTag(tag)}
+                  >
+                    {tag ?? "All"}
+                  </button>
+                );
+              })}
             </>
           ) : (
             <>
@@ -1335,9 +1377,8 @@ export default function Home() {
                 transform: `translateX(calc((100% - 88%) / 2 - ${carouselPosition * 88}% - ${carouselPosition}rem + ${dragOffset}px))`,
               }}
             >
-              {[projects[projects.length - 1], ...projects, projects[0]].map(
-                (project, slideIndex) => {
-                const index = (slideIndex - 1 + projects.length) % projects.length;
+              {visibleProjectSlides.map((index, slideIndex) => {
+                const project = projects[index];
                 const isActive = slideIndex === carouselPosition;
 
                 return (
@@ -1420,43 +1461,53 @@ export default function Home() {
           </div>
 
           <div className="project-carousel-controls">
-            <button
-              type="button"
-              className="carousel-arrow"
-              aria-label="Previous project"
-              onClick={() => changeProject(-1)}
-            >
-              &larr;
-            </button>
+            {visibleProjectIndices.length > 1 && (
+              <button
+                type="button"
+                className="carousel-arrow"
+                aria-label="Previous project"
+                onClick={() => changeProject(-1)}
+              >
+                &larr;
+              </button>
+            )}
             <div className="carousel-dots" aria-label="Choose a project">
-              {projects.map((project, index) => (
-                <button
-                  type="button"
-                  key={project.title}
-                  className={`carousel-dot${activeProjectIndex === index ? " active" : ""}`}
-                  aria-label={`Show ${project.title}`}
-                  aria-current={activeProjectIndex === index ? "true" : undefined}
-                  onClick={() => {
-                    if (carouselTransitionRef.current || index === activeProjectIndex) {
-                      return;
-                    }
+              {visibleProjectIndices.map((index, visibleIndex) => {
+                const project = projects[index];
+                return (
+                  <button
+                    type="button"
+                    key={project.title}
+                    className={`carousel-dot${activeProjectIndex === index ? " active" : ""}`}
+                    aria-label={`Show ${project.title}`}
+                    aria-current={activeProjectIndex === index ? "true" : undefined}
+                    onClick={() => {
+                      if (
+                        carouselTransitionRef.current ||
+                        index === activeProjectIndex
+                      ) {
+                        return;
+                      }
 
-                    carouselTransitionRef.current = true;
-                    setIsCarouselTransitioning(true);
-                    setActiveProjectIndex(index);
-                    setCarouselPosition(index + 1);
-                  }}
-                />
-              ))}
+                      carouselTransitionRef.current = true;
+                      setIsCarouselTransitioning(true);
+                      setActiveProjectIndex(index);
+                      setCarouselPosition(visibleIndex + 1);
+                    }}
+                  />
+                );
+              })}
             </div>
-            <button
-              type="button"
-              className="carousel-arrow"
-              aria-label="Next project"
-              onClick={() => changeProject(1)}
-            >
-              &rarr;
-            </button>
+            {visibleProjectIndices.length > 1 && (
+              <button
+                type="button"
+                className="carousel-arrow"
+                aria-label="Next project"
+                onClick={() => changeProject(1)}
+              >
+                &rarr;
+              </button>
+            )}
           </div>
 
           <dialog
