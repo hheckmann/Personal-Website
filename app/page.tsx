@@ -351,15 +351,9 @@ type FilmDiscFlightStyle = CSSProperties & {
 };
 
 export default function Home() {
-  const [activeProjectIndex, setActiveProjectIndex] = useState(0);
-  const [carouselPosition, setCarouselPosition] = useState(1);
   const [selectedProjectTag, setSelectedProjectTag] = useState<string | null>(
     null,
   );
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const [isPointerDown, setIsPointerDown] = useState(false);
-  const [isCarouselTransitioning, setIsCarouselTransitioning] = useState(false);
   const [selectedProjectIndex, setSelectedProjectIndex] = useState<number | null>(
     null,
   );
@@ -368,6 +362,10 @@ export default function Home() {
   const [isIntroPending, setIsIntroPending] = useState(true);
   const [welcomePhase, setWelcomePhase] = useState<WelcomePhase>("waiting");
   const [bumbusPlayStep, setBumbusPlayStep] = useState(0);
+  const [guideTransition, setGuideTransition] = useState<{
+    id: number;
+    departedFrom: "hero" | "overlay" | null;
+  } | null>(null);
   const [selectedInterest, setSelectedInterest] = useState<string | null>(null);
   const [isResumeEnlarged, setIsResumeEnlarged] = useState(false);
   const [resumeZoom, setResumeZoom] = useState(1);
@@ -389,9 +387,6 @@ export default function Home() {
     welcomePhase !== "waiting" &&
     welcomePhase !== "greeting" &&
     welcomePhase !== "mission";
-  const isGuidedTourActive = isGuideFloating && welcomePhase !== "farewell";
-  const shouldPauseProjectAutoplay =
-    isGuidedTourActive || selectedProjectIndex !== null;
   const resumeDialogRef = useRef<HTMLDialogElement>(null);
   const projectDialogRef = useRef<HTMLDialogElement>(null);
   const filmSceneDialogRef = useRef<HTMLDialogElement>(null);
@@ -401,13 +396,6 @@ export default function Home() {
     null,
   );
   const nameTitleRef = useRef<HTMLHeadingElement>(null);
-  const dragStartRef = useRef<{
-    pointerId: number;
-    startX: number;
-    moved: boolean;
-  } | null>(null);
-  const suppressClickRef = useRef(false);
-  const carouselTransitionRef = useRef(false);
 
   const clearFilmSceneTimer = () => {
     if (filmSceneTimerRef.current !== null) {
@@ -624,39 +612,46 @@ export default function Home() {
       titleTextRange.selectNodeContents(title);
       const titleTextBounds = titleTextRange.getBoundingClientRect();
       const titleStyle = window.getComputedStyle(title);
+      const titleLines = Array.from(
+        title.querySelectorAll<HTMLElement>(".hero-title-line"),
+      ).map((line) => line.textContent ?? "");
+      const titleLineTexts =
+        titleLines.length > 0 ? titleLines : [title.textContent ?? ""];
       const lineHeight =
         Number.parseFloat(titleStyle.lineHeight) || bounds.height;
       const measureTextWidth = (
         fontFamily: string,
         variant: IntroFontVariant,
       ) => {
-        const measurement = document.createElement("span");
-        measurement.textContent =
-          variant === "uppercase"
-            ? title.textContent?.toUpperCase() ?? ""
-            : title.textContent ?? "";
-        Object.assign(measurement.style, {
-          position: "fixed",
-          top: "-10000px",
-          left: "0",
-          display: "block",
-          width: "max-content",
-          margin: "0",
-          padding: "0",
-          whiteSpace: "nowrap",
-          fontFamily,
-          fontSize: titleStyle.fontSize,
-          fontWeight: titleStyle.fontWeight,
-          lineHeight: titleStyle.lineHeight,
-          letterSpacing: titleStyle.letterSpacing,
-          fontStyle: variant === "italic-title" ? "italic" : "normal",
-        });
-        document.body.append(measurement);
-        const range = document.createRange();
-        range.selectNodeContents(measurement);
-        const width = range.getBoundingClientRect().width;
-        measurement.remove();
-        return width;
+        return Math.max(
+          ...titleLineTexts.map((text) => {
+            const measurement = document.createElement("span");
+            measurement.textContent =
+              variant === "uppercase" ? text.toUpperCase() : text;
+            Object.assign(measurement.style, {
+              position: "fixed",
+              top: "-10000px",
+              left: "0",
+              display: "block",
+              width: "max-content",
+              margin: "0",
+              padding: "0",
+              whiteSpace: "nowrap",
+              fontFamily,
+              fontSize: titleStyle.fontSize,
+              fontWeight: titleStyle.fontWeight,
+              lineHeight: titleStyle.lineHeight,
+              letterSpacing: titleStyle.letterSpacing,
+              fontStyle: variant === "italic-title" ? "italic" : "normal",
+            });
+            document.body.append(measurement);
+            const range = document.createRange();
+            range.selectNodeContents(measurement);
+            const width = range.getBoundingClientRect().width;
+            measurement.remove();
+            return width;
+          }),
+        );
       };
       const fontWidths = introFontFamilies.map((family, index) =>
         measureTextWidth(`"${family}"`, fontVariants[index]),
@@ -670,7 +665,8 @@ export default function Home() {
 
       const scale = Math.min(
         (document.documentElement.clientWidth * 0.9) / titleTextBounds.width,
-        (document.documentElement.clientHeight * 0.7) / lineHeight,
+        (document.documentElement.clientHeight * 0.7) /
+          Math.max(titleTextBounds.height, lineHeight),
       );
       const viewportCenterX = document.documentElement.clientWidth / 2;
       const viewportCenterY = document.documentElement.clientHeight / 2;
@@ -759,14 +755,6 @@ export default function Home() {
       }, []),
     [selectedProjectTag],
   );
-  const visibleProjectSlides =
-    visibleProjectIndices.length > 0
-      ? [
-          visibleProjectIndices[visibleProjectIndices.length - 1],
-          ...visibleProjectIndices,
-          visibleProjectIndices[0],
-        ]
-      : [];
   const fontWidthStyle: Record<`--intro-width-${number}`, number> | undefined =
     nameIntro?.fontWidthScales.reduce<
       Record<`--intro-width-${number}`, number>
@@ -845,149 +833,36 @@ export default function Home() {
     setSelectedProjectIndex(null);
   };
 
-  const changeProject = useCallback(
-    (direction: -1 | 1) => {
-      if (carouselTransitionRef.current || visibleProjectIndices.length < 2) {
-        return;
-      }
-
-      const activeVisibleIndex =
-        visibleProjectIndices.indexOf(activeProjectIndex);
-      const nextVisibleIndex =
-        (activeVisibleIndex + direction + visibleProjectIndices.length) %
-        visibleProjectIndices.length;
-      carouselTransitionRef.current = true;
-      setIsCarouselTransitioning(true);
-      setActiveProjectIndex(visibleProjectIndices[nextVisibleIndex]);
-      setCarouselPosition((position) => position + direction);
-    },
-    [activeProjectIndex, visibleProjectIndices],
-  );
-
-  const finishCarouselTransition = () => {
-    setIsCarouselTransitioning(false);
-    carouselTransitionRef.current = false;
-    setCarouselPosition((position) => {
-      if (position === 0) {
-        return visibleProjectIndices.length;
-      }
-      if (position === visibleProjectIndices.length + 1) {
-        return 1;
-      }
-      return position;
-    });
-  };
-
-  const startProjectDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (
-      carouselTransitionRef.current ||
-      !event.isPrimary ||
-      (event.pointerType === "mouse" && event.button !== 0) ||
-      (event.target instanceof Element &&
-        event.target.closest("a, button:not(.project-preview)"))
-    ) {
-      return;
-    }
-
-    dragStartRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      moved: false,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const moveProjectDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragStartRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
-      return;
-    }
-
-    const offset = event.clientX - drag.startX;
-    if (Math.abs(offset) > 6) {
-      drag.moved = true;
-      setIsDragging(true);
-      setDragOffset(offset);
-    }
-  };
-
-  const finishProjectDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragStartRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
-      return;
-    }
-
-    const offset = event.clientX - drag.startX;
-    const direction =
-      drag.moved && Math.abs(offset) > 50
-        ? offset < 0
-          ? 1
-          : -1
-        : null;
-    suppressClickRef.current = drag.moved;
-    dragStartRef.current = null;
-    setDragOffset(0);
-    setIsDragging(false);
-    if (direction !== null) {
-      changeProject(direction);
-    }
-  };
-
-  const cancelProjectDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragStartRef.current?.pointerId !== event.pointerId) {
-      return;
-    }
-
-    dragStartRef.current = null;
-    setDragOffset(0);
-    setIsDragging(false);
-    setIsCarouselTransitioning(false);
-    carouselTransitionRef.current = false;
-  };
-
-  useEffect(() => {
-    if (
-      shouldPauseProjectAutoplay ||
-      isPointerDown ||
-      isDragging ||
-      isCarouselTransitioning
-    ) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => changeProject(1), 5000);
-    return () => window.clearTimeout(timeoutId);
-  }, [
-    activeProjectIndex,
-    isPointerDown,
-    isDragging,
-    isCarouselTransitioning,
-    shouldPauseProjectAutoplay,
-    selectedProjectTag,
-    changeProject,
-  ]);
-
   const closeResumeDialog = () => {
     resumeDialogRef.current?.close();
     setIsResumeEnlarged(false);
   };
 
-  const scrollToTourSection = (
-    sectionId: "projects" | "resume" | "contact",
-  ) => {
-    const section = document.getElementById(sectionId);
-    if (!section) {
-      console.error(`Unable to find the #${sectionId} section for Scooby's tour.`);
-      return;
-    }
+  const scrollToTourSection = useCallback(
+    (sectionId: "about" | "projects" | "resume" | "contact") => {
+      const section = document.getElementById(sectionId);
+      if (!section) {
+        console.error(
+          `Unable to find the #${sectionId} section for Scooby's tour.`,
+        );
+        return;
+      }
 
-    section.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-      block: "start",
-    });
-  };
+      section.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (welcomePhase === "experience-choice") {
+      scrollToTourSection("projects");
+    }
+  }, [welcomePhase, scrollToTourSection]);
 
   const advanceWelcome = () => {
     switch (welcomePhase) {
@@ -1002,7 +877,6 @@ export default function Home() {
         break;
       case "interest-tips":
         setWelcomePhase("experience-choice");
-        scrollToTourSection("projects");
         break;
       case "project-thanks":
         setWelcomePhase("resume-intro");
@@ -1023,6 +897,47 @@ export default function Home() {
     }
   };
 
+  const retreatWelcome = () => {
+    switch (welcomePhase) {
+      case "mission":
+        setWelcomePhase("greeting");
+        break;
+      case "about-summary":
+        setWelcomePhase("mission");
+        break;
+      case "interest-tips":
+        setWelcomePhase("about-summary");
+        break;
+      case "experience-choice":
+        setWelcomePhase("interest-tips");
+        scrollToTourSection("about");
+        break;
+      case "project-thanks":
+        setWelcomePhase("experience-choice");
+        break;
+      case "resume-intro":
+        setWelcomePhase("project-thanks");
+        scrollToTourSection("projects");
+        break;
+      case "resume-choice":
+        setWelcomePhase("resume-intro");
+        break;
+      case "visit-thanks":
+        setWelcomePhase("resume-choice");
+        scrollToTourSection("resume");
+        break;
+      case "contact-info":
+        setWelcomePhase("visit-thanks");
+        scrollToTourSection("resume");
+        break;
+      case "farewell":
+        setWelcomePhase("contact-info");
+        break;
+      default:
+        break;
+    }
+  };
+
   const selectTourTag = (tag: string | null) => {
     const matchingProjectIndex = projects.findIndex(
       (project) => tag === null || project.technologies.includes(tag),
@@ -1032,16 +947,51 @@ export default function Home() {
       return;
     }
 
-    carouselTransitionRef.current = false;
-    setIsCarouselTransitioning(false);
     setSelectedProjectTag(tag);
-    setActiveProjectIndex(matchingProjectIndex);
-    setCarouselPosition(1);
-    setDragOffset(0);
     setWelcomePhase("project-thanks");
   };
 
   const isWelcomeVisible = !isIntroPending && nameIntro === null;
+  const previousGuideStateRef = useRef({
+    isVisible: false,
+    isFloating: false,
+  });
+  useEffect(() => {
+    const previousGuideState = previousGuideStateRef.current;
+    const hasAppeared = isWelcomeVisible && !previousGuideState.isVisible;
+    const hasDisappeared = !isWelcomeVisible && previousGuideState.isVisible;
+    const hasMoved =
+      isWelcomeVisible &&
+      previousGuideState.isVisible &&
+      isGuideFloating !== previousGuideState.isFloating;
+
+    if (hasAppeared || hasDisappeared || hasMoved) {
+      const departedFrom =
+        hasDisappeared || hasMoved
+          ? previousGuideState.isFloating
+            ? "overlay"
+            : "hero"
+          : null;
+      setGuideTransition((transition) => ({
+        id: (transition?.id ?? 0) + 1,
+        departedFrom,
+      }));
+    }
+
+    previousGuideStateRef.current = {
+      isVisible: isWelcomeVisible,
+      isFloating: isGuideFloating,
+    };
+  }, [isGuideFloating, isWelcomeVisible]);
+
+  useEffect(() => {
+    if (!guideTransition) {
+      return;
+    }
+
+    const timerId = window.setTimeout(() => setGuideTransition(null), 950);
+    return () => window.clearTimeout(timerId);
+  }, [guideTransition]);
   const dialogueMessages: Partial<Record<WelcomePhase, string>> = {
     greeting: "Hello Traveler! My name is Scooby...",
     mission: "My job is to show you around hehe...",
@@ -1058,6 +1008,40 @@ export default function Home() {
     farewell: "Stay safe and stay sane Traveler...",
   };
   const dialogueMessage = dialogueMessages[welcomePhase];
+  const hasDialogueChoices =
+    welcomePhase === "experience-choice" || welcomePhase === "resume-choice";
+  const canGoBack =
+    welcomePhase !== "greeting" && welcomePhase !== "waiting";
+  const canGoForward =
+    welcomePhase !== "waiting" &&
+    welcomePhase !== "experience-choice" &&
+    welcomePhase !== "resume-choice" &&
+    welcomePhase !== "farewell";
+  const guideSparkleEffect = (id: number) => (
+    <span
+      key={id}
+      className="hero-guide-sparkles"
+      aria-hidden="true"
+    >
+      <svg
+        className="hero-guide-smoke"
+        viewBox="0 0 220 160"
+        focusable="false"
+      >
+        <path
+          className="hero-guide-smoke-cloud"
+          d="M 48 128 C 29 130 15 116 17 99 C 18 83 29 72 44 68 C 38 49 52 34 71 35 C 77 15 99 7 116 18 C 130 2 155 10 162 29 C 182 25 198 40 194 59 C 211 66 216 85 205 99 C 214 115 201 131 182 131 C 172 149 148 153 132 140 C 116 154 94 149 84 139 C 69 151 52 143 48 128 Z"
+        />
+        <path
+          className="hero-guide-smoke-highlight"
+          d="M 54 57 C 62 43 77 43 86 48 M 128 35 C 139 30 151 35 155 45 M 171 78 C 182 78 188 85 187 94"
+        />
+      </svg>
+      {Array.from({ length: 12 }, (_, index) => (
+        <i key={index} className="hero-guide-sparkle" />
+      ))}
+    </span>
+  );
   const guideDog = (
     <button
       type="button"
@@ -1088,98 +1072,118 @@ export default function Home() {
           className={`hero-guide-dog-pose${visible ? " is-visible" : ""}`}
         />
       ))}
+      {guideTransition && guideSparkleEffect(guideTransition.id)}
     </button>
   );
-  const guideDialogue = dialogueMessage ? (
-    welcomePhase === "experience-choice" ||
-    welcomePhase === "resume-choice" ? (
-      <div
-        className={`hero-guide-dialogue${welcomePhase === "experience-choice" ? " hero-guide-dialogue--tag-options" : ""}`}
-        role="status"
-        aria-live="polite"
-      >
-        <p>{dialogueMessage}</p>
-        <div
-          className={`hero-guide-options${welcomePhase === "experience-choice" ? " hero-guide-options--tags" : ""}`}
-        >
-          {welcomePhase === "experience-choice" ? (
-            <>
-              {[null, ...projectTags].map((tag) => {
-                const size =
-                  tag === null || tag.length > 14
-                    ? "large"
-                    : tag.length < 7
-                      ? "small"
-                      : "medium";
-                return (
-                  <button
-                    type="button"
-                    className={`hero-guide-option project-tag-bubble project-tag-bubble--${size}`}
-                    key={tag ?? "all"}
-                    onClick={() => selectTourTag(tag)}
-                  >
-                    {tag ?? "All"}
-                  </button>
-                );
-              })}
-            </>
-          ) : (
-            <>
-              <a
-                className="hero-guide-option"
-                href="/Hailey-Heckmann-2026-Resume.pdf"
-                download="Hailey-Heckmann-2026-Resume.pdf"
-                onClick={() => setWelcomePhase("visit-thanks")}
-              >
-                Download
-              </a>
-              <button
-                type="button"
-                className="hero-guide-option"
-                onClick={() => setWelcomePhase("visit-thanks")}
-              >
-                Not now
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    ) : welcomePhase === "farewell" ? (
-      <div
-        className="hero-guide-dialogue"
-        role="status"
-        aria-live="polite"
-      >
-        <p>{dialogueMessage}</p>
-      </div>
-    ) : (
+  const projectTagOptions = [null, ...projectTags].map((tag) => {
+    const size =
+      tag === null || tag.length > 14
+        ? "large"
+        : tag.length < 7
+          ? "small"
+          : "medium";
+    return (
       <button
         type="button"
-        className="hero-guide-dialogue"
-        aria-label="Continue Scooby's dialogue"
-        aria-live="polite"
-        onClick={advanceWelcome}
+        className={`hero-guide-option project-tag-bubble project-tag-bubble--${size}`}
+        key={tag ?? "all"}
+        onClick={() => selectTourTag(tag)}
       >
+        {tag ?? "All"}
+      </button>
+    );
+  });
+  const guideDialogue = dialogueMessage ? (
+    <div
+      className={`hero-guide-dialogue${welcomePhase === "experience-choice" ? " hero-guide-dialogue--tag-options" : ""}`}
+      role="status"
+      aria-live="polite"
+    >
+      {hasDialogueChoices || welcomePhase === "farewell" ? (
         <p>{dialogueMessage}</p>
+      ) : (
+        <button
+          type="button"
+          className="hero-guide-message"
+          aria-label="Continue Scooby's dialogue"
+          onClick={advanceWelcome}
+        >
+          <p>{dialogueMessage}</p>
+        </button>
+      )}
+      {welcomePhase === "resume-choice" && (
+        <div className="hero-guide-options">
+          <a
+            className="hero-guide-option"
+            href="/Hailey-Heckmann-2026-Resume.pdf"
+            download="Hailey-Heckmann-2026-Resume.pdf"
+            onClick={() => setWelcomePhase("visit-thanks")}
+          >
+            Download
+          </a>
+          <button
+            type="button"
+            className="hero-guide-option"
+            onClick={() => setWelcomePhase("visit-thanks")}
+          >
+            Not now
+          </button>
+        </div>
+      )}
+      <div className="hero-guide-controls">
+        <button
+          type="button"
+          className="hero-guide-navigation"
+          aria-label="Previous dialogue"
+          disabled={!canGoBack}
+          onClick={retreatWelcome}
+        >
+          <span className="hero-guide-arrow" aria-hidden="true">
+            &larr;
+          </span>
+        </button>
         {welcomePhase === "greeting" && (
           <small className="hero-guide-dialogue-hint">Click me</small>
         )}
-      </button>
-    )
+        <button
+          type="button"
+          className="hero-guide-navigation"
+          aria-label="Next dialogue"
+          disabled={!canGoForward}
+          onClick={advanceWelcome}
+        >
+          <span className="hero-guide-arrow" aria-hidden="true">
+            &rarr;
+          </span>
+        </button>
+      </div>
+    </div>
   ) : null;
+  const isGuideInOverlay = isWelcomeVisible && isGuideFloating;
+  const guideOverlayContents = isGuideInOverlay
+    ? guideDog
+    : guideTransition?.departedFrom === "overlay"
+      ? (
+          <span className="tour-guide-departure">
+            {guideSparkleEffect(guideTransition.id)}
+          </span>
+        )
+      : null;
 
   return (
     <div
       className={`page-shell${nameIntro ? " intro-active" : isIntroPending ? " intro-pending" : ""}`}
       inert={nameIntro !== null}
     >
-      {isWelcomeVisible && isGuideFloating && (
+      {guideOverlayContents && (
         <aside
           className="tour-guide-overlay"
-          aria-label="Scooby's guided tour"
+          aria-label={isGuideInOverlay ? "Scooby's guided tour" : undefined}
         >
-          {guideDog}
-          {guideDialogue}
+          {guideOverlayContents}
+          {isGuideInOverlay &&
+            welcomePhase !== "experience-choice" &&
+            guideDialogue}
         </aside>
       )}
       <header className="navbar page-reveal page-reveal-bottom page-reveal-delayed">
@@ -1218,17 +1222,18 @@ export default function Home() {
             </div>
             <div className="hero-intro">
               <div className="hero-name">
-                <p className="tagline">Hello, I&apos;m</p>
                 <div className="hero-name-row">
                   <h1
                     ref={nameTitleRef}
                     className={`hero-title${nameIntro ? " hero-title-hidden" : ""}`}
+                    aria-label="Hailey Heckmann"
                   >
-                    Hailey
+                    <span className="hero-title-line">Hailey</span>
+                    <span className="hero-title-line">Heckmann</span>
                   </h1>
                 </div>
               </div>
-              <h2 className="hero-subtitle">a Software Engineer</h2>
+              <h2 className="hero-subtitle">Software Engineer</h2>
             </div>
             <p className="hero-desc">
               Building high-performance software, low-level firmware, AI
@@ -1309,13 +1314,18 @@ export default function Home() {
             </div>
           </div>
           <div
-            className={`hero-guide${isWelcomeVisible ? " hero-guide-visible" : ""}`}
+            className={`hero-guide${isWelcomeVisible || guideTransition?.departedFrom === "hero" ? " hero-guide-visible" : ""}`}
           >
             {isWelcomeVisible && !isGuideFloating && (
               <>
                 {guideDog}
                 {guideDialogue}
               </>
+            )}
+            {guideTransition?.departedFrom === "hero" && (
+              <span className="hero-guide-departure">
+                {guideSparkleEffect(guideTransition.id)}
+              </span>
             )}
           </div>
           <div className="hero-image hero-image-stack">
@@ -1343,171 +1353,94 @@ export default function Home() {
             <h2 className="section-title">Projects</h2>
           </div>
 
-          <div
-            id="project-carousel"
-            className={`project-carousel${isDragging ? " dragging" : ""}${isCarouselTransitioning ? " transitioning" : ""}`}
-            aria-live="polite"
-            onPointerDown={startProjectDrag}
-            onPointerMove={moveProjectDrag}
-            onPointerUp={finishProjectDrag}
-            onPointerCancel={cancelProjectDrag}
-            onPointerDownCapture={() => setIsPointerDown(true)}
-            onPointerUpCapture={() => setIsPointerDown(false)}
-            onPointerCancelCapture={() => setIsPointerDown(false)}
-            onClickCapture={(event) => {
-              if (suppressClickRef.current) {
-                event.preventDefault();
-                event.stopPropagation();
-                suppressClickRef.current = false;
-              }
-            }}
-          >
-            <div
-              className="project-track"
-              onTransitionEnd={(event) => {
-                if (
-                  event.target === event.currentTarget &&
-                  event.propertyName === "transform" &&
-                  isCarouselTransitioning
-                ) {
-                  finishCarouselTransition();
-                }
-              }}
-              style={{
-                transform: `translateX(calc((100% - 88%) / 2 - ${carouselPosition * 88}% - ${carouselPosition}rem + ${dragOffset}px))`,
-              }}
-            >
-              {visibleProjectSlides.map((index, slideIndex) => {
-                const project = projects[index];
-                const isActive = slideIndex === carouselPosition;
-
-                return (
-                  <article
-                    className={`project-card${isActive ? " active" : ""}`}
-                    key={`${project.title}-${slideIndex}`}
-                    aria-hidden={!isActive}
-                    inert={!isActive}
-                  >
-                    <button
-                      type="button"
-                      className="project-preview"
-                      aria-label={`View ${project.title} larger`}
-                      onClick={() => openProject(index)}
-                    >
-                      {project.image && project.imageAlt ? (
-                        <Image
-                          className="project-image"
-                          src={project.image}
-                          alt={project.imageAlt}
-                          width={1530}
-                          height={1213}
-                        />
-                      ) : (
-                        <span className="project-placeholder" aria-hidden="true">
-                          <span className="project-badge">{project.label}</span>
-                          <span className="project-placeholder-title">
-                            {project.title}
-                          </span>
-                          <span className="project-placeholder-hint">
-                            Project image coming soon
-                          </span>
-                        </span>
-                      )}
-                    </button>
-                    <div className="card-content">
-                      <span className="project-badge">{project.label}</span>
-                      <h3>{project.title}</h3>
-                      <p className="project-description">{project.description}</p>
-                      <ul className="tag-list">
-                        {project.technologies.map((technology) => (
-                          <li
-                            key={technology}
-                            onPointerEnter={recoilTag}
-                            onAnimationEnd={(event) =>
-                              resetTagRecoil(event.currentTarget)
-                            }
-                          >
-                            {technology}
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="card-links">
-                        {project.links.map((link) => (
-                          <a
-                            href={link.href}
-                            key={link.label}
-                            download={"download" in link ? link.download : undefined}
-                            target={"download" in link ? undefined : "_blank"}
-                            rel={"download" in link ? undefined : "noopener noreferrer"}
-                          >
-                            {link.label} &rarr;
-                          </a>
-                        ))}
-                        {project.showDetailsLink !== false && (
-                          <button
-                            type="button"
-                            className="project-details-link"
-                            onClick={() => openProject(index)}
-                          >
-                            View project &rarr;
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="project-carousel-controls">
-            {visibleProjectIndices.length > 1 && (
-              <button
-                type="button"
-                className="carousel-arrow"
-                aria-label="Previous project"
-                onClick={() => changeProject(-1)}
+          {welcomePhase === "experience-choice" && (
+            <div className="project-tour-prompt">
+              {guideDialogue}
+              <div
+                className="project-tour-tag-options"
+                role="group"
+                aria-label="Filter projects by tag"
               >
-                &larr;
-              </button>
-            )}
-            <div className="carousel-dots" aria-label="Choose a project">
-              {visibleProjectIndices.map((index, visibleIndex) => {
-                const project = projects[index];
-                return (
+                {projectTagOptions}
+              </div>
+            </div>
+          )}
+
+          <div className="project-grid">
+            {visibleProjectIndices.map((index) => {
+              const project = projects[index];
+
+              return (
+                <article className="project-card" key={project.title}>
                   <button
                     type="button"
-                    key={project.title}
-                    className={`carousel-dot${activeProjectIndex === index ? " active" : ""}`}
-                    aria-label={`Show ${project.title}`}
-                    aria-current={activeProjectIndex === index ? "true" : undefined}
-                    onClick={() => {
-                      if (
-                        carouselTransitionRef.current ||
-                        index === activeProjectIndex
-                      ) {
-                        return;
-                      }
-
-                      carouselTransitionRef.current = true;
-                      setIsCarouselTransitioning(true);
-                      setActiveProjectIndex(index);
-                      setCarouselPosition(visibleIndex + 1);
-                    }}
-                  />
-                );
-              })}
-            </div>
-            {visibleProjectIndices.length > 1 && (
-              <button
-                type="button"
-                className="carousel-arrow"
-                aria-label="Next project"
-                onClick={() => changeProject(1)}
-              >
-                &rarr;
-              </button>
-            )}
+                    className="project-preview"
+                    aria-label={`View ${project.title} larger`}
+                    onClick={() => openProject(index)}
+                  >
+                    {project.image && project.imageAlt ? (
+                      <Image
+                        className="project-image"
+                        src={project.image}
+                        alt={project.imageAlt}
+                        width={1530}
+                        height={1213}
+                      />
+                    ) : (
+                      <span className="project-placeholder" aria-hidden="true">
+                        <span className="project-badge">{project.label}</span>
+                        <span className="project-placeholder-title">
+                          {project.title}
+                        </span>
+                        <span className="project-placeholder-hint">
+                          Project image coming soon
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                  <div className="card-content">
+                    <span className="project-badge">{project.label}</span>
+                    <h3>{project.title}</h3>
+                    <p className="project-description">{project.description}</p>
+                    <ul className="tag-list">
+                      {project.technologies.map((technology) => (
+                        <li
+                          key={technology}
+                          onPointerEnter={recoilTag}
+                          onAnimationEnd={(event) =>
+                            resetTagRecoil(event.currentTarget)
+                          }
+                        >
+                          {technology}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="card-links">
+                      {project.links.map((link) => (
+                        <a
+                          href={link.href}
+                          key={link.label}
+                          download={"download" in link ? link.download : undefined}
+                          target={"download" in link ? undefined : "_blank"}
+                          rel={"download" in link ? undefined : "noopener noreferrer"}
+                        >
+                          {link.label} &rarr;
+                        </a>
+                      ))}
+                      {project.showDetailsLink !== false && (
+                        <button
+                          type="button"
+                          className="project-details-link"
+                          onClick={() => openProject(index)}
+                        >
+                          View project &rarr;
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           <dialog
@@ -1820,7 +1753,10 @@ export default function Home() {
           style={nameIntroStyle}
         >
           <span className="hero-title-intro-text">
-            <span className="hero-title-intro-glyphs">Hailey</span>
+            <span className="hero-title-intro-glyphs">
+              <span className="hero-title-intro-line">Hailey</span>
+              <span className="hero-title-intro-line">Heckmann</span>
+            </span>
           </span>
         </div>
       )}
