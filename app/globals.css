@@ -680,7 +680,8 @@ main {
 }
 
 .hero-guide-message:focus-visible,
-.hero-guide-navigation:focus-visible {
+.hero-guide-navigation:focus-visible,
+.hero-guide-dismiss:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
 }
@@ -753,6 +754,25 @@ main {
   font-size: 0.85rem;
   line-height: 1;
   cursor: pointer;
+}
+
+.hero-guide-dismiss {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hero-guide-dismiss:hover {
+  color: var(--accent);
 }
 
 .hero-guide-arrow {

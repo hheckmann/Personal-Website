@@ -361,6 +361,7 @@ export default function Home() {
   const [nameIntro, setNameIntro] = useState<NameIntro | null>(null);
   const [isIntroPending, setIsIntroPending] = useState(true);
   const [welcomePhase, setWelcomePhase] = useState<WelcomePhase>("waiting");
+  const [isScoobyHidden, setIsScoobyHidden] = useState(false);
   const [bumbusPlayStep, setBumbusPlayStep] = useState(0);
   const [guideTransition, setGuideTransition] = useState<{
     id: number;
@@ -1010,6 +1011,10 @@ export default function Home() {
   const dialogueMessage = dialogueMessages[welcomePhase];
   const hasDialogueChoices =
     welcomePhase === "experience-choice" || welcomePhase === "resume-choice";
+  const hideScooby = () => {
+    setIsScoobyHidden(true);
+    setGuideTransition(null);
+  };
   const canGoBack =
     welcomePhase !== "greeting" && welcomePhase !== "waiting";
   const canGoForward =
@@ -1142,8 +1147,17 @@ export default function Home() {
             &larr;
           </span>
         </button>
-        {welcomePhase === "greeting" && (
+        {welcomePhase === "greeting" ? (
           <small className="hero-guide-dialogue-hint">Click me</small>
+        ) : (
+          <button
+            type="button"
+            className="hero-guide-dismiss"
+            aria-label="Hide Scooby"
+            onClick={hideScooby}
+          >
+            &times;
+          </button>
         )}
         <button
           type="button"
@@ -1159,7 +1173,8 @@ export default function Home() {
       </div>
     </div>
   ) : null;
-  const isGuideInOverlay = isWelcomeVisible && isGuideFloating;
+  const isGuideInOverlay =
+    isWelcomeVisible && isGuideFloating && !isScoobyHidden;
   const guideOverlayContents = isGuideInOverlay
     ? guideDog
     : guideTransition?.departedFrom === "overlay"
@@ -1316,7 +1331,7 @@ export default function Home() {
           <div
             className={`hero-guide${isWelcomeVisible || guideTransition?.departedFrom === "hero" ? " hero-guide-visible" : ""}`}
           >
-            {isWelcomeVisible && !isGuideFloating && (
+            {isWelcomeVisible && !isGuideFloating && !isScoobyHidden && (
               <>
                 {guideDog}
                 {guideDialogue}
@@ -1355,7 +1370,7 @@ export default function Home() {
 
           {welcomePhase === "experience-choice" && (
             <div className="project-tour-prompt">
-              {guideDialogue}
+              {!isScoobyHidden && guideDialogue}
               <div
                 className="project-tour-tag-options"
                 role="group"
