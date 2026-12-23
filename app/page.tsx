@@ -1148,7 +1148,13 @@ export default function Home() {
           </span>
         </button>
         {welcomePhase === "greeting" ? (
-          <small className="hero-guide-dialogue-hint">Click me</small>
+          <button
+            type="button"
+            className="hero-guide-dialogue-hint"
+            onClick={advanceWelcome}
+          >
+            Click me
+          </button>
         ) : (
           <button
             type="button"

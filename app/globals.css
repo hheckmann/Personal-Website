@@ -680,6 +680,7 @@ main {
 }
 
 .hero-guide-message:focus-visible,
+.hero-guide-dialogue-hint:focus-visible,
 .hero-guide-navigation:focus-visible,
 .hero-guide-dismiss:focus-visible {
   outline: 3px solid var(--accent);
@@ -719,10 +720,19 @@ main {
 .hero-guide-dialogue-hint {
   display: block;
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
   font-size: 0.65rem;
   font-weight: 500;
   line-height: 1.2;
-  color: var(--accent);
+  cursor: pointer;
+}
+
+.hero-guide-dialogue-hint:hover {
+  color: var(--text-main);
 }
 
 .hero-guide-options {
