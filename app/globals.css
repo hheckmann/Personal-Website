@@ -867,6 +867,22 @@ main {
 .project-tag-bubble {
   min-height: 1.65rem;
   white-space: nowrap;
+  transform-origin: center;
+  transition: scale 220ms ease-out;
+}
+
+.project-tag-bubble:hover {
+  z-index: 1;
+  scale: 1.1;
+}
+
+.project-tag-bubble.is-selected {
+  border-color: var(--accent);
+  color: var(--text-main);
+}
+
+.project-tag-bubble.tag-recoiling {
+  animation: interest-tag-recoil 500ms ease-out both;
 }
 
 .project-tag-bubble--small {
@@ -1378,6 +1394,14 @@ main {
 
   .tag-list li {
     transition: none;
+  }
+
+  .project-tag-bubble {
+    transition: none;
+  }
+
+  .project-tag-bubble.tag-recoiling {
+    animation: none;
   }
 }
 

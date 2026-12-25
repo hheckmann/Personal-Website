@@ -223,7 +223,7 @@ const contactItems = [
 ] as const;
 
 const recoilTag = (
-  event: ReactPointerEvent<HTMLLIElement>,
+  event: ReactPointerEvent<HTMLElement>,
   recoilDistance = 5,
 ) => {
   if (event.pointerType === "touch") {
@@ -294,7 +294,7 @@ const resetCdTilt = (event: ReactPointerEvent<HTMLButtonElement>) => {
   event.currentTarget.style.removeProperty("--cd-tilt-y");
 };
 
-const resetTagRecoil = (element: HTMLLIElement) => {
+const resetTagRecoil = (element: HTMLElement) => {
   element.classList.remove("tag-recoiling");
   element.style.removeProperty("--tag-recoil-x");
   element.style.removeProperty("--tag-recoil-y");
@@ -354,6 +354,9 @@ export default function Home() {
   const [selectedProjectTag, setSelectedProjectTag] = useState<string | null>(
     null,
   );
+  const [previewedProjectTag, setPreviewedProjectTag] = useState<
+    string | null | undefined
+  >(undefined);
   const [selectedProjectIndex, setSelectedProjectIndex] = useState<number | null>(
     null,
   );
@@ -743,18 +746,22 @@ export default function Home() {
 
   const selectedProject =
     selectedProjectIndex === null ? null : projects[selectedProjectIndex];
+  const projectTagForView =
+    previewedProjectTag === undefined
+      ? selectedProjectTag
+      : previewedProjectTag;
   const visibleProjectIndices = useMemo(
     () =>
       projects.reduce<number[]>((indices, project, index) => {
         if (
-          selectedProjectTag === null ||
-          project.technologies.includes(selectedProjectTag)
+          projectTagForView === null ||
+          project.technologies.includes(projectTagForView)
         ) {
           indices.push(index);
         }
         return indices;
       }, []),
-    [selectedProjectTag],
+    [projectTagForView],
   );
   const fontWidthStyle: Record<`--intro-width-${number}`, number> | undefined =
     nameIntro?.fontWidthScales.reduce<
@@ -1090,9 +1097,25 @@ export default function Home() {
     return (
       <button
         type="button"
-        className={`hero-guide-option project-tag-bubble project-tag-bubble--${size}`}
+        className={`hero-guide-option project-tag-bubble project-tag-bubble--${size}${selectedProjectTag === tag ? " is-selected" : ""}`}
+        aria-pressed={selectedProjectTag === tag}
         key={tag ?? "all"}
-        onClick={() => selectTourTag(tag)}
+        onPointerEnter={(event) => {
+          recoilTag(event, 6);
+          if (event.pointerType !== "touch") {
+            setPreviewedProjectTag(tag);
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "touch") {
+            setPreviewedProjectTag(undefined);
+          }
+        }}
+        onAnimationEnd={(event) => resetTagRecoil(event.currentTarget)}
+        onClick={() => {
+          setPreviewedProjectTag(undefined);
+          selectTourTag(tag);
+        }}
       >
         {tag ?? "All"}
       </button>
